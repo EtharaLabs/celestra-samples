@@ -94,8 +94,9 @@ RUN chmod 0755 /tests/*.sh \
  && chown -R 10001:10001 /grading/langgraph /grading/langchain /logs \
  && rm -rf /root/.cache
 WORKDIR /grading
-# test.sh drops to uid 10001 itself; the image ends as root so Harbor's sandbox can start.
-USER root
+# The image ends as the non-root grader (uid 10001); Harbor still runs the verifier as root via
+# task.toml [verifier] user="root", and test.sh drops to uid 10001 with setpriv when started as root.
+USER 10001:10001
 LABEL org.opencontainers.image.source="https://github.com/langchain-ai/langgraph, https://github.com/langchain-ai/langchain" \
       org.opencontainers.image.revision="230927fb3a9ac9b2893a30322b4dfea7cdea9a8f, f295bfef22e9aeb02ad0f79b49883f4b446e4641" \
       org.opencontainers.image.licenses="MIT" \

@@ -87,6 +87,7 @@ RUN printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian
  && pip --python /opt/openhands-sdk-venv/bin/python install --no-cache-dir --no-index --find-links /agentdist --require-hashes --no-deps --no-build-isolation -r /ctx/agent-requirements.txt \
  && rm -rf /root/.cache /agentdist /ctx
 WORKDIR /app/fonttools
+USER 10001:10001
 LABEL org.opencontainers.image.source="https://github.com/fonttools/fonttools" \
       org.opencontainers.image.revision="984a5cf614f4b05f0cdd57fc5b5628fd81518805" \
       org.opencontainers.image.licenses="MIT" \

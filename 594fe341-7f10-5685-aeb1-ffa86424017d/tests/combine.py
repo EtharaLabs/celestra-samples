@@ -8,11 +8,13 @@ which a judged item only ever lowers the compiled score.
 import json
 from pathlib import Path
 
+JUDGE = Path("/judge")
+
 
 def main() -> None:
     stage = json.loads((Path(__file__).parent / "graded" / "config.json").read_text())["judged"]
-    request = json.loads(Path("/judge/judge-request.json").read_text())
-    items = {item["id"]: item for item in json.loads(Path("/judge/judge-scores.json").read_text())["items"]}
+    request = json.loads((JUDGE / "judge-request.json").read_text())
+    items = {item["id"]: item for item in json.loads((JUDGE / "judge-scores.json").read_text())["items"]}
     weights = stage["two_stage"]["weights"]
     compiled = sum(weight * request["compiled"][name] for name, weight in weights.items()) / sum(weights.values())
     judged = stage["two_stage"]["judged_weights"]

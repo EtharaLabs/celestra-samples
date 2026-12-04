@@ -23,6 +23,12 @@ session = boto3.Session(  # type: ignore[attr-defined]
     region_name="eu-north-1",
 )
 
+# Body-consumption modes referenced by name so branch dispatch binds to one source of truth.
+CONSUME_READ = "read"
+CONSUME_READ_EXACT = "read_exact"
+CONSUME_CONTEXT = "context"
+CONSUME_CLOSE = "close"
+
 
 @pytest.fixture
 def streaming_s3_server():
@@ -52,7 +58,7 @@ def streaming_s3_server():
 
 @pytest.mark.parametrize(
     "consume",
-    ["read", "read_exact", "context", "close"],
+    [CONSUME_READ, CONSUME_READ_EXACT, CONSUME_CONTEXT, CONSUME_CLOSE],
 )
 @pytest.mark.parametrize("span_streaming", [True, False])
 def test_streaming_span_order_and_scope(
@@ -104,11 +110,11 @@ def test_streaming_span_order_and_scope(
             assert not isinstance(request_client_span, StreamedSpan)
             assert request_client_span.timestamp is None
 
-        if consume == "read":
+        if consume == CONSUME_READ:
             assert body.read() == b"x"
-        elif consume == "read_exact":
+        elif consume == CONSUME_READ_EXACT:
             assert body.read(1) == b"x"
-        elif consume == "context":
+        elif consume == CONSUME_CONTEXT:
             if not hasattr(body, "__enter__"):
                 body.close()
                 pytest.skip("`StreamingBody` context manager is unavailable.")

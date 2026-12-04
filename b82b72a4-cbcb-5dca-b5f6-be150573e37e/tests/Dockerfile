@@ -72,8 +72,9 @@ RUN chmod 0755 /tests/*.sh \
  && chown -R 10001:10001 /grading/repo /logs \
  && rm -rf /root/.cache
 WORKDIR /grading/repo
-# test.sh drops to uid 10001 itself; the image ends as root so Harbor's sandbox can start.
-USER root
+# The image ends as the non-root grader (uid 10001); Harbor still runs the verifier as root via
+# task.toml [verifier] user="root", and test.sh drops to uid 10001 with setpriv when started as root.
+USER 10001:10001
 LABEL org.opencontainers.image.source="https://github.com/getsentry/sentry-python" \
       org.opencontainers.image.revision="500f10e79e783754b0dae92119139d2db212602e" \
       org.opencontainers.image.licenses="MIT" \

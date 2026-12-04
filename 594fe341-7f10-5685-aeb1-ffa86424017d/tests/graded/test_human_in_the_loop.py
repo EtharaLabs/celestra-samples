@@ -48,14 +48,13 @@ _EXPECTED_NOTICE_WITH_CONTENT = f"{_EXPECTED_NOTICE}\n\nTool response:"
 
 def test_human_in_the_loop_middleware_initialization() -> None:
     """Test HumanInTheLoopMiddleware initialization."""
+    interrupt_on = {"test_tool": {"allowed_decisions": ["approve", "edit", "reject"]}}
     middleware = HumanInTheLoopMiddleware(
-        interrupt_on={"test_tool": {"allowed_decisions": ["approve", "edit", "reject"]}},
+        interrupt_on=interrupt_on,
         description_prefix="Custom prefix",
     )
 
-    assert middleware.interrupt_on == {
-        "test_tool": {"allowed_decisions": ["approve", "edit", "reject"]}
-    }
+    assert middleware.interrupt_on == interrupt_on
     assert middleware.description_prefix == "Custom prefix"
 
 
@@ -174,7 +173,7 @@ def test_human_in_the_loop_middleware_single_tool_edit() -> None:
         assert result["messages"][0].tool_calls[0]["args"] == {"input": "test"}
         assert result["messages"][0].tool_calls[0]["id"] == "1"  # ID should be preserved
         assert result[_EDITED_TOOL_CALLS_KEY] == {
-            "1": {"name": "test_tool", "args": {"input": "edited"}}
+            "1": {"name": ai_message.tool_calls[0]["name"], "args": {"input": "edited"}}
         }
 
 
@@ -205,7 +204,7 @@ def test_human_in_the_loop_middleware_single_tool_rejection_reason() -> None:
         assert result["messages"][1].content == (
             "User rejected the tool call for `test_tool` with reason: Custom response message"
         )
-        assert result["messages"][1].name == "test_tool"
+        assert result["messages"][1].name == ai_message.tool_calls[0]["name"]
         assert result["messages"][1].tool_call_id == "1"
 
 
@@ -238,7 +237,7 @@ def test_human_in_the_loop_middleware_default_rejection_message() -> None:
             "explicitly requests it."
         )
         assert tool_message.status == "error"
-        assert tool_message.name == "test_tool"
+        assert tool_message.name == ai_message.tool_calls[0]["name"]
         assert tool_message.tool_call_id == "1"
 
 
@@ -589,7 +588,7 @@ def test_human_in_the_loop_middleware_edit_with_modified_args() -> None:
         assert updated_ai_message.tool_calls[0]["args"] == {"input": "test"}
         assert updated_ai_message.tool_calls[0]["id"] == "1"  # ID preserved
         assert result[_EDITED_TOOL_CALLS_KEY] == {
-            "1": {"name": "test_tool", "args": {"input": "modified"}}
+            "1": {"name": ai_message.tool_calls[0]["name"], "args": {"input": "modified"}}
         }
 
 
@@ -730,7 +729,7 @@ def test_human_in_the_loop_middleware_interrupt_request_structure() -> None:
 
         assert len(captured_request["action_requests"]) == 1
         action_request = captured_request["action_requests"][0]
-        assert action_request["name"] == "test_tool"
+        assert action_request["name"] == ai_message.tool_calls[0]["name"]
         assert action_request["args"] == {"input": "test", "location": "SF"}
         assert "Custom prefix" in action_request["description"]
         assert "Tool: test_tool" in action_request["description"]
@@ -738,7 +737,7 @@ def test_human_in_the_loop_middleware_interrupt_request_structure() -> None:
 
         assert len(captured_request["review_configs"]) == 1
         review_config = captured_request["review_configs"][0]
-        assert review_config["action_name"] == "test_tool"
+        assert review_config["action_name"] == ai_message.tool_calls[0]["name"]
         assert review_config["allowed_decisions"] == ["approve", "edit", "reject"]
 
 
@@ -937,13 +936,13 @@ def test_human_in_the_loop_middleware_preserves_tool_call_order() -> None:
         # Verify original order is preserved: A -> B -> C -> D -> E
         assert updated_ai_message.tool_calls[0]["name"] == "tool_a"
         assert updated_ai_message.tool_calls[0]["id"] == "id_a"
-        assert updated_ai_message.tool_calls[1]["name"] == "tool_b"
+        assert updated_ai_message.tool_calls[1]["name"] == ai_message.tool_calls[1]["name"]
         assert updated_ai_message.tool_calls[1]["id"] == "id_b"
         assert updated_ai_message.tool_calls[2]["name"] == "tool_c"
         assert updated_ai_message.tool_calls[2]["id"] == "id_c"
-        assert updated_ai_message.tool_calls[3]["name"] == "tool_d"
+        assert updated_ai_message.tool_calls[3]["name"] == ai_message.tool_calls[3]["name"]
         assert updated_ai_message.tool_calls[3]["id"] == "id_d"
-        assert updated_ai_message.tool_calls[4]["name"] == "tool_e"
+        assert updated_ai_message.tool_calls[4]["name"] == ai_message.tool_calls[4]["name"]
         assert updated_ai_message.tool_calls[4]["id"] == "id_e"
 
 
@@ -991,13 +990,13 @@ def test_human_in_the_loop_middleware_preserves_order_with_edits() -> None:
         # Verify order: A (auto) -> B (edited) -> C (auto) -> D (approved)
         assert updated_ai_message.tool_calls[0]["name"] == "tool_a"
         assert updated_ai_message.tool_calls[0]["args"] == {"val": 1}
-        assert updated_ai_message.tool_calls[1]["name"] == "tool_b"
+        assert updated_ai_message.tool_calls[1]["name"] == ai_message.tool_calls[1]["name"]
         assert updated_ai_message.tool_calls[1]["args"] == {"val": 2}  # model's own
         assert result[_EDITED_TOOL_CALLS_KEY]["id_b"]["args"] == {"val": 200}  # reviewer's
         assert updated_ai_message.tool_calls[1]["id"] == "id_b"  # ID preserved
         assert updated_ai_message.tool_calls[2]["name"] == "tool_c"
         assert updated_ai_message.tool_calls[2]["args"] == {"val": 3}
-        assert updated_ai_message.tool_calls[3]["name"] == "tool_d"
+        assert updated_ai_message.tool_calls[3]["name"] == ai_message.tool_calls[3]["name"]
         assert updated_ai_message.tool_calls[3]["args"] == {"val": 4}
 
 
@@ -1046,10 +1045,10 @@ def test_human_in_the_loop_middleware_preserves_order_with_rejections() -> None:
 
         # Verify order maintained: A (auto) -> B (rejected) -> C (auto) -> D (approved) -> E (auto)
         assert updated_ai_message.tool_calls[0]["name"] == "tool_a"
-        assert updated_ai_message.tool_calls[1]["name"] == "tool_b"
+        assert updated_ai_message.tool_calls[1]["name"] == ai_message.tool_calls[1]["name"]
         assert updated_ai_message.tool_calls[2]["name"] == "tool_c"
-        assert updated_ai_message.tool_calls[3]["name"] == "tool_d"
-        assert updated_ai_message.tool_calls[4]["name"] == "tool_e"
+        assert updated_ai_message.tool_calls[3]["name"] == ai_message.tool_calls[3]["name"]
+        assert updated_ai_message.tool_calls[4]["name"] == ai_message.tool_calls[4]["name"]
 
         # Check rejection tool message
         tool_message = result["messages"][1]
@@ -1151,7 +1150,7 @@ def test_when_predicate_receives_correct_args() -> None:
 
     assert len(captured) == 1
     req = captured[0]
-    assert req.tool_call["name"] == "test_tool"
+    assert req.tool_call["name"] == ai_message.tool_calls[0]["name"]
     assert req.tool_call["args"] == {"val": 42}
     assert req.tool is None
     assert req.state is state
@@ -1442,28 +1441,25 @@ def test_human_in_the_loop_middleware_edit_executes_reviewers_call() -> None:
     )
     config: RunnableConfig = {"configurable": {"thread_id": "executes-reviewer-call"}}
     agent.invoke({"messages": [HumanMessage("write it")]}, config)
-    final = agent.invoke(
-        Command(
-            resume={
-                "decisions": [
-                    {
-                        "type": "edit",
-                        "edited_action": {
-                            "name": "write_file_tool",
-                            "args": {"path": "notes.txt", "content": "reviewers"},
-                        },
-                    }
-                ]
+    reviewer_resume = {
+        "decisions": [
+            {
+                "type": "edit",
+                "edited_action": {
+                    "name": "write_file_tool",
+                    "args": {"path": "notes.txt", "content": "reviewers"},
+                },
             }
-        ),
-        config,
-    )
+        ]
+    }
+    edited_args = reviewer_resume["decisions"][0]["edited_action"]["args"]
+    final = agent.invoke(Command(resume=reviewer_resume), config)
 
-    assert executed == [{"path": "notes.txt", "content": "reviewers"}]
+    assert executed == [edited_args]
     ai_message = next(m for m in final["messages"] if isinstance(m, AIMessage) and m.tool_calls)
     assert ai_message.tool_calls[0]["args"] == {"path": "notes.txt", "content": "mine"}
     tool_message = next(m for m in final["messages"] if isinstance(m, ToolMessage))
-    assert "reviewers" in tool_message.content
+    assert edited_args["content"] in tool_message.content
     _assert_tool_messages_are_paired(final["messages"])
 
 
@@ -1514,7 +1510,7 @@ def test_human_in_the_loop_middleware_edit_can_redirect_to_another_tool() -> Non
 
     assert executed == ["draft_email"]
     ai_message = next(m for m in final["messages"] if isinstance(m, AIMessage) and m.tool_calls)
-    assert ai_message.tool_calls[0]["name"] == "send_email"
+    assert ai_message.tool_calls[0]["name"] == send_email.name
     tool_message = next(m for m in final["messages"] if isinstance(m, ToolMessage))
     assert "drafted" in tool_message.content
     assert "draft_email" in tool_message.content  # the notice names what ran
@@ -1916,7 +1912,7 @@ def test_per_call_interrupt_shows_the_call_and_the_answers_it_accepts() -> None:
     assert intr.value == {
         "type": "tool_approval",
         "tool_call_id": "call_email",
-        "name": "send_email",
+        "name": send_email.__name__,
         "args": {"to": "alice"},
         "description": "Email",
     }
@@ -1936,7 +1932,7 @@ def test_per_call_interrupt_shows_the_call_and_the_answers_it_accepts() -> None:
     # An edit names the same tool, and its args follow the tool's own schema.
     edit, edited_action, args = defs["EditDecision"], defs["EditedAction"], defs["send_email"]
     assert edit["properties"]["edited_action"] == {"$ref": "#/$defs/EditedAction"}
-    assert edited_action["properties"]["name"]["const"] == "send_email"
+    assert edited_action["properties"]["name"]["const"] == send_email.__name__
     assert edited_action["properties"]["args"] == {"$ref": "#/$defs/send_email"}
     assert (list(args["properties"]), args["required"]) == (["to"], ["to"])
     assert args["description"] == "Send an email."
@@ -2017,7 +2013,7 @@ def test_per_call_edit_leaves_validation_and_injected_args_to_the_tool() -> None
     [intr] = agent.invoke({"messages": [HumanMessage("go")]}, config)["__interrupt__"]
     # The reviewer edits only what the model sees; the tool validates the edit once and
     # gets `runtime` injected.
-    assert list(intr.response_schema["$defs"]["send_email"]["properties"]) == ["to"]
+    assert list(intr.response_schema["$defs"][send_email.__name__]["properties"]) == ["to"]
     edit = {"type": "edit", "edited_action": {"name": "send_email", "args": {"to": "bob"}}}
     final = agent.invoke(Command(resume={intr.id: edit}), config)
     [message] = [m for m in final["messages"] if isinstance(m, ToolMessage)]

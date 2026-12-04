@@ -5451,7 +5451,7 @@ def test_multiple_updates_root() -> None:
     # only streams the last update from node_a
     assert [c for c in graph.stream("", stream_mode="updates")] == [
         {"node_a": ["a1", "a2"]},
-        {"node_b": "b"},
+        {node_b.__name__: "b"},
     ]
 
 
@@ -5479,7 +5479,7 @@ def test_multiple_updates() -> None:
     # only streams the last update from node_a
     assert [c for c in graph.stream({"foo": ""}, stream_mode="updates")] == [
         {"node_a": [{"foo": "a1"}, {"foo": "a2"}]},
-        {"node_b": {"foo": "b"}},
+        {node_b.__name__: {"foo": "b"}},
     ]
 
 
@@ -5849,6 +5849,7 @@ def test_task_before_interrupt_resume(
         return {"answers": answers}
 
     config = {"configurable": {"thread_id": "1"}}
+    answer1, answer2 = "answer1", "answer2"
 
     # First invocation - should get first interrupt
     result = workflow.invoke(2, config=config)
@@ -5857,14 +5858,14 @@ def test_task_before_interrupt_resume(
     assert result["__interrupt__"][0].value == "Whats the answer for topic 1?"
 
     # Resume with answer for topic 1 - should get second interrupt
-    result = workflow.invoke(Command(resume="answer1"), config=config)
+    result = workflow.invoke(Command(resume=answer1), config=config)
     assert "__interrupt__" in result, f"Expected interrupt for topic 2, got: {result}"
     assert len(result["__interrupt__"]) == 1
     assert result["__interrupt__"][0].value == "Whats the answer for topic 2?"
 
     # Resume with answer for topic 2 - should get final result
-    result = workflow.invoke(Command(resume="answer2"), config=config)
-    assert result == {"answers": ["answer1", "answer2"]}
+    result = workflow.invoke(Command(resume=answer2), config=config)
+    assert result == {"answers": [answer1, answer2]}
 
 
 def test_multiple_tasks_before_interrupt_resume(
@@ -5981,6 +5982,7 @@ def test_node_before_interrupt_resume_graph_api(
     )
 
     config = {"configurable": {"thread_id": "1"}}
+    answer1, answer2 = "answer1", "answer2"
 
     # First invocation - setup runs, then ask interrupts on the first topic
     result = graph.invoke({"topics": ["a", "b"], "answers": []}, config=config)
@@ -5989,16 +5991,16 @@ def test_node_before_interrupt_resume_graph_api(
     assert result["__interrupt__"][0].value == "Whats the answer for topic 1?"
 
     # Resume with answer for topic 1 - should get second interrupt
-    result = graph.invoke(Command(resume="answer1"), config=config)
+    result = graph.invoke(Command(resume=answer1), config=config)
     assert "__interrupt__" in result, f"Expected interrupt for topic 2, got: {result}"
     assert len(result["__interrupt__"]) == 1
     assert result["__interrupt__"][0].value == "Whats the answer for topic 2?"
 
     # Resume with answer for topic 2 - should complete
-    result = graph.invoke(Command(resume="answer2"), config=config)
+    result = graph.invoke(Command(resume=answer2), config=config)
     assert result == {
         "topics": ["topic 1", "topic 2"],
-        "answers": ["answer1", "answer2"],
+        "answers": [answer1, answer2],
     }
 
 
@@ -7074,10 +7076,10 @@ def test_node_destinations() -> None:
         graph = compiled_graph.get_graph()
         assert [
             Edge(source="__start__", target="child", data=None, conditional=False),
-            Edge(source="child", target="node_b", data=None, conditional=True),
-            Edge(source="child", target="node_c", data=None, conditional=True),
-            Edge(source="node_b", target="__end__", data=None, conditional=False),
-            Edge(source="node_c", target="__end__", data=None, conditional=False),
+            Edge(source="child", target=node_b.__name__, data=None, conditional=True),
+            Edge(source="child", target=node_c.__name__, data=None, conditional=True),
+            Edge(source=node_b.__name__, target="__end__", data=None, conditional=False),
+            Edge(source=node_c.__name__, target="__end__", data=None, conditional=False),
         ] == graph.edges
 
         # destinations w/ dicts
@@ -7094,10 +7096,10 @@ def test_node_destinations() -> None:
         graph = compiled_graph.get_graph()
         assert [
             Edge(source="__start__", target="child", data=None, conditional=False),
-            Edge(source="child", target="node_b", data="foo", conditional=True),
-            Edge(source="child", target="node_c", data="bar", conditional=True),
-            Edge(source="node_b", target="__end__", data=None, conditional=False),
-            Edge(source="node_c", target="__end__", data=None, conditional=False),
+            Edge(source="child", target=node_b.__name__, data="foo", conditional=True),
+            Edge(source="child", target=node_c.__name__, data="bar", conditional=True),
+            Edge(source=node_b.__name__, target="__end__", data=None, conditional=False),
+            Edge(source=node_c.__name__, target="__end__", data=None, conditional=False),
         ] == graph.edges
 
 

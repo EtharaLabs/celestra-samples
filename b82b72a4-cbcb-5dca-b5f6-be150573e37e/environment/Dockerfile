@@ -90,6 +90,7 @@ RUN printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian
  && rm -r /tmp/agent \
  && rm -rf /root/.cache /agentdist
 WORKDIR /app/sentry-python
+USER 10001:10001
 LABEL org.opencontainers.image.source="https://github.com/getsentry/sentry-python" \
       org.opencontainers.image.revision="500f10e79e783754b0dae92119139d2db212602e" \
       org.opencontainers.image.licenses="MIT" \

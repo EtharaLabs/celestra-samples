@@ -130,13 +130,14 @@ class TestAgentStreamV3Sync:
 
         class _Marker(StreamTransformer):
             required_stream_modes = ()
+            channel = "marker"
 
             def __init__(self, scope: tuple[str, ...] = ()) -> None:
                 super().__init__(scope)
                 self._log: StreamChannel[int] = StreamChannel()
 
             def init(self) -> dict[str, Any]:
-                return {"marker": self._log}
+                return {self.channel: self._log}
 
             def process(self, event: ProtocolEvent) -> bool:
                 del event
@@ -152,7 +153,7 @@ class TestAgentStreamV3Sync:
         )
         # Both the agent default and the user transformer are registered.
         assert "tool_calls" in run._mux.extensions
-        assert "marker" in run._mux.extensions
+        assert _Marker.channel in run._mux.extensions
 
         # `ToolCallTransformer` must come BEFORE the user's transformer in
         # the registration order so it processes `tools` events first. The

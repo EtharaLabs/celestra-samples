@@ -73,8 +73,9 @@ RUN mkdir /tests \
  && chown -R 10001:10001 /grading/repo /logs \
  && rm -rf /root/.cache /ctx
 WORKDIR /grading/repo
-# test.sh drops to uid 10001 itself; the image ends as root so Harbor's sandbox can start.
-USER root
+# The image ends as the non-root grader (uid 10001); Harbor still runs the verifier as root via
+# task.toml [verifier] user="root", and test.sh drops to uid 10001 with setpriv when started as root.
+USER 10001:10001
 LABEL org.opencontainers.image.source="https://github.com/fonttools/fonttools" \
       org.opencontainers.image.revision="984a5cf614f4b05f0cdd57fc5b5628fd81518805" \
       org.opencontainers.image.licenses="MIT" \

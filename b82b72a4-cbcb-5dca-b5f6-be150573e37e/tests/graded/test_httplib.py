@@ -964,7 +964,7 @@ def test_request_source(
         is_relative_path = attributes.get(SPANDATA.CODE_FILE_PATH)[0] != os.sep
         assert is_relative_path
 
-        assert attributes.get(SPANDATA.CODE_FUNCTION) == "test_request_source"
+        assert attributes.get(SPANDATA.CODE_FUNCTION) == test_request_source.__name__
     else:
         events = capture_events()
 
@@ -998,7 +998,7 @@ def test_request_source(
         is_relative_path = data.get(SPANDATA.CODE_FILEPATH)[0] != os.sep
         assert is_relative_path
 
-        assert data.get(SPANDATA.CODE_FUNCTION) == "test_request_source"
+        assert data.get(SPANDATA.CODE_FUNCTION) == test_request_source.__name__
 
 
 @pytest.mark.parametrize("span_streaming", [True, False])

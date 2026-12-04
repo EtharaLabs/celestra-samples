@@ -26,12 +26,16 @@ from langchain.agents import create_agent
 from langchain.agents._subagent_transformer import SubagentTransformer
 from tests.unit_tests.agents.model import FakeToolCallingModel
 
+# The tool-call id the supervisor model emits; the handle's `cause` must round-trip
+# the id the model supplied, so the assertions bind to this one source of truth.
+_CALL_ID = "call_w"
+
 
 def _supervisor_model() -> FakeToolCallingModel:
     """Supervisor emits one tool call (id `call_w`) then a final message."""
     return FakeToolCallingModel(
         tool_calls=[
-            [{"args": {"city": "SF"}, "id": "call_w", "name": "call_weather"}],
+            [{"args": {"city": "SF"}, "id": _CALL_ID, "name": "call_weather"}],
             [],
         ]
     )
@@ -66,7 +70,7 @@ def test_subagents_surfaces_named_subagent() -> None:
 
     assert len(handles) == 1
     assert handles[0].name == "weather_agent"
-    assert handles[0].cause == {"type": "toolCall", "tool_call_id": "call_w"}
+    assert handles[0].cause == {"type": "toolCall", "tool_call_id": _CALL_ID}
 
 
 @pytest.mark.skipif(
@@ -115,7 +119,7 @@ async def test_subagents_surfaces_named_subagent_async() -> None:
 
     assert len(handles) == 1
     assert handles[0].name == "weather_agent"
-    assert handles[0].cause == {"type": "toolCall", "tool_call_id": "call_w"}
+    assert handles[0].cause == {"type": "toolCall", "tool_call_id": _CALL_ID}
     assert handles[0]._seen_terminal is True
     assert handles[0].status == "completed"
 
@@ -217,7 +221,7 @@ def test_same_name_nested_agent_surfaced() -> None:
 
     assert len(handles) == 1
     assert handles[0].name == "weather_agent"
-    assert handles[0].cause == {"type": "toolCall", "tool_call_id": "call_w"}
+    assert handles[0].cause == {"type": "toolCall", "tool_call_id": _CALL_ID}
 
 
 def test_transformer_init_exposes_subagents_channel() -> None:

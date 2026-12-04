@@ -75,6 +75,7 @@ RUN pip install --no-cache-dir --no-deps --no-build-isolation --no-index -e /app
  && chown -R 10001:10001 /app/langchain \
  && rm -rf /root/.cache
 WORKDIR /app
+USER 10001:10001
 LABEL org.opencontainers.image.source="https://github.com/langchain-ai/langgraph, https://github.com/langchain-ai/langchain" \
       org.opencontainers.image.revision="230927fb3a9ac9b2893a30322b4dfea7cdea9a8f, f295bfef22e9aeb02ad0f79b49883f4b446e4641" \
       org.opencontainers.image.licenses="MIT" \

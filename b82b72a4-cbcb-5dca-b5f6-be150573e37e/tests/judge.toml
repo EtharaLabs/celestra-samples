@@ -32,7 +32,7 @@ residue = "Universal over the ways a call ends, including a streamed body that i
 
 [[criterion]]
 id = "JF3"
-description = "For some boto3 client call, the change finishes the call's client span before the call has ended, such as when the call returns while its streamed body is still unread."
+description = "For some boto3 client call whose streamed response body was successfully instrumented, the change finishes the call's client span on a non-error path before the streamed body has been fully read or closed - when the call returns, or on a read that leaves part of the body unread - instead of leaving the span to be finished when the body is consumed or closed. Do not count a span finished by the internal-error fallback inside capture_internal_exceptions when body instrumentation itself raised, nor a span finished on the error path, nor a span finished after readlines(), which botocore's StreamingBody defines without a size hint and which always reads the body to its end."
 type = "binary"
 weight = 3
 negate = true
@@ -47,7 +47,7 @@ residue = "Universal over the ways a call ends and the read patterns of a stream
 
 [[criterion]]
 id = "JS1"
-description = "For some boto3 client call, the change starts more than one client span for that call."
+description = "For some boto3 client call, the change starts more than one client span carrying the boto3 integration's own origin auto.http.boto3 for that call. Do not count the legitimate child HTTP client span created by the stdlib integration, which shares the http.client op but does not carry the auto.http.boto3 origin."
 type = "binary"
 weight = 3
 negate = true
