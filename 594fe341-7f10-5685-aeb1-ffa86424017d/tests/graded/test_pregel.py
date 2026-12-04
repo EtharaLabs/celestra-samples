@@ -12,6 +12,7 @@ from collections import Counter, defaultdict, deque
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from importlib.metadata import version as _pkg_version
 from random import randrange
 from typing import Annotated, Any, Literal, get_type_hints
 from unittest.mock import patch
@@ -6912,7 +6913,10 @@ def test_tags_stream_mode_messages() -> None:
                 "ls_provider": "genericfakechatmodel",
                 "ls_model_type": "chat",
                 "ls_integration": "langchain_chat_model",
-                "lc_versions": {"langchain-core": LANGCHAIN_CORE_VERSION},
+                "lc_versions": {
+                    "langchain-core": LANGCHAIN_CORE_VERSION,
+                    "langchain": _pkg_version("langchain"),
+                },
                 "tags": ["meow"],
             },
         )

@@ -1912,7 +1912,7 @@ def test_per_call_interrupt_shows_the_call_and_the_answers_it_accepts() -> None:
     assert intr.value == {
         "type": "tool_approval",
         "tool_call_id": "call_email",
-        "name": send_email.__name__,
+        "name": send_email.name,
         "args": {"to": "alice"},
         "description": "Email",
     }
@@ -1932,7 +1932,7 @@ def test_per_call_interrupt_shows_the_call_and_the_answers_it_accepts() -> None:
     # An edit names the same tool, and its args follow the tool's own schema.
     edit, edited_action, args = defs["EditDecision"], defs["EditedAction"], defs["send_email"]
     assert edit["properties"]["edited_action"] == {"$ref": "#/$defs/EditedAction"}
-    assert edited_action["properties"]["name"]["const"] == send_email.__name__
+    assert edited_action["properties"]["name"]["const"] == send_email.name
     assert edited_action["properties"]["args"] == {"$ref": "#/$defs/send_email"}
     assert (list(args["properties"]), args["required"]) == (["to"], ["to"])
     assert args["description"] == "Send an email."
@@ -2013,7 +2013,7 @@ def test_per_call_edit_leaves_validation_and_injected_args_to_the_tool() -> None
     [intr] = agent.invoke({"messages": [HumanMessage("go")]}, config)["__interrupt__"]
     # The reviewer edits only what the model sees; the tool validates the edit once and
     # gets `runtime` injected.
-    assert list(intr.response_schema["$defs"][send_email.__name__]["properties"]) == ["to"]
+    assert list(intr.response_schema["$defs"][send_email.name]["properties"]) == ["to"]
     edit = {"type": "edit", "edited_action": {"name": "send_email", "args": {"to": "bob"}}}
     final = agent.invoke(Command(resume={intr.id: edit}), config)
     [message] = [m for m in final["messages"] if isinstance(m, ToolMessage)]
