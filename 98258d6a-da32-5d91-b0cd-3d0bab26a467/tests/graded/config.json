@@ -709,19 +709,19 @@
   },
   "items": [
    {
-    "criterion": "In pypsa/optimization/expressions.py, for every network and every branch component, the transmission expression (the inner func of the transmission method) takes the port efficiency and the snapshot weighting at the flow variable's own snapshot labels, in the representation optimization.model_snapshot_index selects: the flat (period, timestep) tuple labels with \"flat\", or with \"auto\" while linopy's v1 semantics are active, and the MultiIndex with \"multiindex\", or with \"auto\" under the legacy semantics.",
+    "criterion": "In pypsa/optimization/expressions.py, for every network and every branch component, the inner func of the transmission method combines the flow variable with a port efficiency and a snapshot weighting that carry the flow variable's own snapshot labels, in the representation optimization.model_snapshot_index selects: the flat (period, timestep) tuple labels with \"flat\", or with \"auto\" while linopy's v1 semantics are active, and the period/timestep MultiIndex itself with \"multiindex\", or with \"auto\" under the legacy semantics. Relabelling done in the helpers func calls counts, such as the port efficiency it reads and the aggregation over time it hands the weighting to, so a change can meet this without editing func's own lines. Values looked up or labelled with the network's snapshots in place of the variable's labels do not meet it. When the model keeps the MultiIndex, a lookup made with a flat index of the variable's tuples instead of the MultiIndex itself does not meet it either, even if the values it returns come back MultiIndex-labelled.",
     "id": "JTR-cov",
     "negate": false,
     "weight": 3
    },
    {
-    "criterion": "For some network and some branch component under legacy semantics with optimization.model_snapshot_index at its default, \"auto\" or \"multiindex\", the change makes the transmission expression (the inner func of the transmission method) in pypsa/optimization/expressions.py report a different value than base_commit reports for the same input.",
+    "criterion": "For some network and some branch component under legacy semantics, with optimization.model_snapshot_index at its default \"auto\" or at \"multiindex\", the change makes the inner func of the transmission method in pypsa/optimization/expressions.py return a different value than base_commit returns for the same network, component and port: a different coefficient on some flow variable, or a different constant term, at some snapshot or period and some branch. The value includes the work of the helpers func itself calls, such as the port efficiency, the snapshot weighting and the aggregation over time. It excludes what the transmission method does with func's results afterwards, such as filtering active assets per period or merging the results of several components. Code that runs only for flat (period, timestep) tuple labels never runs under legacy semantics.",
     "id": "JTR-leg",
     "negate": true,
     "weight": 3
    },
    {
-    "criterion": "In pypsa/optimization/optimize.py, for every network and every call path into solve_model, the snapshots solve_model passes to extra_functionality are in the representation the model was built with.",
+    "criterion": "In pypsa/optimization/optimize.py, for every network and every call path into solve_model, the snapshots extra_functionality receives when solve_model runs it are in the representation the model was built with. At base_commit, solve_model itself calls extra_functionality(n, n.snapshots), handing it the network's snapshots; a change that leaves that call as it is and does not otherwise change what extra_functionality receives from solve_model, for example through a wrapper or an override of solve_model, still hands it the network's snapshots, which a flat build does not use. Changing the other place extra_functionality is called, in the optimize entry point (__call__), does not cover solve_model.",
     "id": "JSM-cov",
     "negate": false,
     "weight": 3
@@ -763,7 +763,7 @@
     "weight": 3
    },
    {
-    "criterion": "For some array and some component under legacy semantics with optimization.model_snapshot_index at its default, \"auto\" or \"multiindex\", the change makes _from_xarray in pypsa/components/array.py return a different result than base_commit returns for the same input.",
+    "criterion": "For some component and some array labelled the way legacy semantics labels it, under legacy semantics with optimization.model_snapshot_index at its default \"auto\" or at \"multiindex\", the change makes _from_xarray in pypsa/components/array.py return a different result than base_commit returns for the same input. Such an array carries the network's own snapshots on any snapshot dimension: the period/timestep MultiIndex on a multi-period network and the plain snapshot index otherwise. Arrays whose snapshot dimension carries flat (period, timestep) tuple labels arise only in flat builds, so a branch that handles only them does not count.",
     "id": "JFX-leg",
     "negate": true,
     "weight": 3
@@ -811,16 +811,16 @@
     "weight": 3
    },
    {
-    "criterion": "For some multi-period network under legacy semantics with optimization.model_snapshot_index at its default, \"auto\" or \"multiindex\", the change makes installed_capex in pypsa/statistics/expressions.py report a different period-weighted installed capex than base_commit reports.",
+    "criterion": "For some multi-period network under legacy semantics with optimization.model_snapshot_index at its default \"auto\" or at \"multiindex\", the change makes n.statistics.installed_capex report a different period-weighted installed capex than base_commit reports. This is the installed_capex method of the StatisticsAccessor in pypsa/statistics/expressions.py, which reads the network's component data. The linopy StatisticExpressionsAccessor in pypsa/optimization/expressions.py is a separate class with its own installed_capex, and changes confined to that class do not reach this method.",
     "id": "JIC-leg",
     "negate": true,
     "weight": 3
    }
   ],
   "pinned": {
-   "model": "gpt-6.1-sol",
+   "model": "claude-sonnet-5-5",
    "passLabel": "YES",
-   "provider": "openai",
+   "provider": "anthropic",
    "seed": "912136e36b7cd9b2b90c5f2c102e013deb7beddaa2c269a9613fad599fecbbb9",
    "temperature": 0,
    "trials": 20
