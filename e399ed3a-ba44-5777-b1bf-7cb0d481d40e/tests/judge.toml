@@ -122,7 +122,7 @@ residue = "Universal over every classic or extended table a font can carry; a fi
 
 [[criterion]]
 id = "J-MAL-LIGORD"
-description = "For some classic mort state table that is a ligature subtable whose component table starts after its ligature table, the change lets newTable(\"mort\").decompile, through Lib/fontTools/ttLib/tables/otConverters.py, return a table for it instead of raising an exception."
+description = "For some classic mort state table that is a ligature subtable whose component table starts after its ligature table, the change lets newTable(\"mort\").decompile, through Lib/fontTools/ttLib/tables/otConverters.py, return a table for it instead of raising an exception. Starts after means the component-table offset is strictly greater than the ligature-table offset; a component offset equal to the ligature offset does not count and must still be accepted. Answer YES when the validation admits any component offset strictly greater than the ligature offset, whether because the order check is dropped entirely or because the guard only rejects offsets more than one word (two bytes) past the ligature offset, since for such an admitted offset the component word count is negative, the array read returns an empty list rather than raising, and decompile returns a table. Answer NO only when every component offset strictly greater than the ligature offset is rejected (a guard that raises whenever the component offset exceeds the ligature offset)."
 type = "binary"
 weight = 3
 negate = true
