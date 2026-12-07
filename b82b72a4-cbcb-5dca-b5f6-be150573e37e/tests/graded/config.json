@@ -399,7 +399,7 @@
     "weight": 3
    },
    {
-    "criterion": "The change starts a boto3 client span from a botocore hook that fires once per request attempt.",
+    "criterion": "The change starts a boto3 client span from a botocore hook that fires once per request attempt. Any span created with sentry_sdk.start_span at the HTTP client op counts as a client span here, and it satisfies this whenever such a span is started from a per-attempt botocore event hook (for example before-send, before-sign, or request-created, each of which fires once per attempt), no matter whether that span is the primary or tracked boto3 span, is a short-lived span used only to derive trace-propagation headers, or is closed immediately; answer YES for such a change. A change that starts its client span from the per-API-call path instead (for example a wrapper around make_api_call, which fires once per call rather than once per attempt) does not satisfy this; answer NO for such a change.",
     "id": "JS2",
     "negate": true,
     "weight": 1
@@ -430,9 +430,9 @@
    }
   ],
   "pinned": {
-   "model": "gpt-6.1-sol",
+   "model": "claude-opus-4-5",
    "passLabel": "YES",
-   "provider": "openai",
+   "provider": "anthropic",
    "seed": "406603a8ee0f5b559ce7e346772f9202c44c11e50439a9636e8c2bdebb926eea",
    "temperature": 0,
    "trials": 20
