@@ -1,7 +1,7 @@
 # GENERATED SECTION. DO NOT HAND-EDIT.
 
 [judge]
-judge = "openai/gpt-6.1-sol"
+judge = "anthropic/claude-opus-4-5"
 files = ["/logs/verifier/submission.diff"]
 reference = "/tests/reference.diff"
 
@@ -97,7 +97,7 @@ residue = "Whether a change to a public type or signature breaks existing caller
 
 [[criterion]]
 id = "X3"
-description = "Provider and consumer agree at the boundary: an answer is validated in one place, and what is stored and replayed for it is the same whether it arrives as Command(resume=value) or keyed by interrupt id, through the middleware or through a plain graph."
+description = "Provider and consumer agree at the boundary: an answer is validated in one place, and what is stored and replayed for it is the same whether it arrives as Command(resume=value) or keyed by interrupt id, through the middleware or through a plain graph. The stored form must be identical across arrival paths: since a Command(resume=value) answer is persisted as the raw value it carried, the first-arrival path must also persist the raw answer, and validation must happen only at the point the value is handed back, so a replay validates the same stored raw value that a direct resume would. A change that persists the validated form on first arrival while Command(resume=value) still persists the raw value stores two different things for the same answer, and one that then validates that already-stored value again on replay validates in two places rather than one; either splits the boundary and does not satisfy this, so answer FAIL for such a change."
 type = "binary"
 weight = 5
 negate = false
