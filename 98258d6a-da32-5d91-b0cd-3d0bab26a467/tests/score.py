@@ -31,7 +31,7 @@ def reward_kit(name: str, files: tuple[str, ...]) -> tuple[float | None, object,
     for file in files:
         shutil.copyfile(TESTS / file, scan / file)
     done = subprocess.run(["rewardkit", str(scan), "--workspace", "/grading/repo", "--output", str(out / "reward.json")],
-                          capture_output=True, text=True, check=False)
+                          capture_output=True, text=True, check=False, timeout=CONFIG["timeout_sec"])
     error = f"exit {done.returncode}: {done.stderr[-2000:]}"
     try:
         reward = float(json.loads((out / "reward.json").read_text())["reward"])

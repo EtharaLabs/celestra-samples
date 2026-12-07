@@ -36,17 +36,12 @@ def main() -> None:
         pairs.append((item["weight"], 1.0 - holds if item["negate"] else holds))
     judged_weight = sum(item["weight"] for item in JUDGED["items"])
     if missing:
-        reward, judged = compiled, None
-        reason = f"stage 2 scored no verdict for {missing}, so the reward is the compiled score"
+        reward = compiled
     else:
         judged = weighted(pairs)
         reward = compiled * (compiled_weight + judged_weight * judged) / (compiled_weight + judged_weight)
-        reason = "compiled x (compiled weight + judged weight x judged score) / total weight"
-    reward = round(reward, 4)
-    (OUT / "reward.json").write_text(json.dumps({"reward": reward}, indent=2))
-    (OUT / "reward-details.json").write_text(json.dumps(
-        {"reward": reward, "compiled": compiled, "judged": judged, "reason": reason,
-         "items": {item: scored[item] for item in scored}}, indent=2))
+    # trinity's stage 3 admits exactly one reward file in /logs/verifier, so nothing else is written.
+    (OUT / "reward.json").write_text(json.dumps({"reward": round(reward, 4)}, indent=2))
 
 
 if __spec__ is None:
