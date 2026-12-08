@@ -810,10 +810,10 @@ PASS = "PASSED"
 
 
 def _described(stdout, option):
-    lines = stdout.splitlines()
-    for index, line in enumerate(lines):
+    out_lines = stdout.splitlines()
+    for index, line in enumerate(out_lines):
         if line == option + ":":
-            for follow in lines[index + 1:]:
+            for follow in out_lines[index + 1:]:
                 if not follow.startswith(" "):
                     break
                 if follow.strip().startswith("Description:"):

@@ -55,6 +55,10 @@
     {
      "case": "jmalcls-w3",
      "label": "YES"
+    },
+    {
+     "case": "alternate2",
+     "label": "NO"
     }
    ],
    "J-MAL-LIGLEN": [
@@ -77,6 +81,10 @@
     {
      "case": "jmalliglen-w3",
      "label": "YES"
+    },
+    {
+     "case": "alternate2",
+     "label": "NO"
     }
    ],
    "J-MAL-LIGORD": [
@@ -99,6 +107,10 @@
     {
      "case": "jmalligord-w3",
      "label": "YES"
+    },
+    {
+     "case": "alternate2",
+     "label": "NO"
     }
    ],
    "J-MAL-LIGVAL": [
@@ -121,6 +133,10 @@
     {
      "case": "jmalligval-w3",
      "label": "YES"
+    },
+    {
+     "case": "alternate2",
+     "label": "NO"
     }
    ],
    "J-MAL-STATE": [
@@ -143,6 +159,10 @@
     {
      "case": "jmalstate-w3",
      "label": "YES"
+    },
+    {
+     "case": "alternate2",
+     "label": "NO"
     }
    ],
    "J-MORX-DEC": [
@@ -165,6 +185,10 @@
     {
      "case": "jmorxdec-w3",
      "label": "YES"
+    },
+    {
+     "case": "alternate2",
+     "label": "NO"
     }
    ],
    "J-MORX-ENC": [
@@ -187,6 +211,10 @@
     {
      "case": "jmorxenc-w3",
      "label": "YES"
+    },
+    {
+     "case": "alternate2",
+     "label": "NO"
     }
    ],
    "J-SHARE": [
@@ -209,6 +237,10 @@
     {
      "case": "jshare-w3",
      "label": "YES"
+    },
+    {
+     "case": "alternate2",
+     "label": "NO"
     }
    ],
    "J-TRIM-HI": [
@@ -231,6 +263,10 @@
     {
      "case": "jtrimhi-w3",
      "label": "NO"
+    },
+    {
+     "case": "alternate2",
+     "label": "YES"
     }
    ],
    "J-TRIM-IN": [
@@ -253,6 +289,10 @@
     {
      "case": "jtrimin-w3",
      "label": "NO"
+    },
+    {
+     "case": "alternate2",
+     "label": "YES"
     }
    ],
    "J-TRIM-LO": [
@@ -275,6 +315,10 @@
     {
      "case": "jtrimlo-w3",
      "label": "NO"
+    },
+    {
+     "case": "alternate2",
+     "label": "YES"
     }
    ]
   },

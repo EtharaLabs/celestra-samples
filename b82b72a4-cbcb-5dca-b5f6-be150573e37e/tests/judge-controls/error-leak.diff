@@ -503,7 +503,7 @@
 +            or content_length_reached(),
 +        )
 +        body.readlines = sentry_consuming_call(  # type: ignore
-+            body.readlines, lambda lines, args: True
++            body.readlines, lambda _lines, args: True
 +        )
      except Exception:
 -        finish_span()

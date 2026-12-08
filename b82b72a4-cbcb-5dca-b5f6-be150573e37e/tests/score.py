@@ -18,6 +18,9 @@ from pathlib import Path
 
 LOGS = Path("/logs/verifier")
 TESTS = Path("/tests")
+# A generous bound below the task.toml [verifier] timeout_sec (1800), leaving room for the rest of
+# grading; a Reward Kit call that outlasts it is treated as a failing run, so the reward fails closed.
+REWARD_TIMEOUT = 1500
 
 
 def reward_kit(name: str, files: tuple[str, ...]) -> tuple[float | None, object, str]:
@@ -29,8 +32,12 @@ def reward_kit(name: str, files: tuple[str, ...]) -> tuple[float | None, object,
         directory.mkdir(parents=True)
     for file in files:
         shutil.copyfile(TESTS / file, scan / file)
-    done = subprocess.run(["rewardkit", str(scan), "--workspace", "/grading/repo", "--output", str(out / "reward.json")],
-                          capture_output=True, text=True, check=False)
+    try:
+        done = subprocess.run(["rewardkit", str(scan), "--workspace", "/grading/repo", "--output", str(out / "reward.json")],
+                              capture_output=True, text=True, check=False, timeout=REWARD_TIMEOUT)
+    except subprocess.TimeoutExpired as timeout:
+        # A run that outlasts the bound scores nothing, exactly as a failing rewardkit does: no reward.
+        return None, None, f"timeout after {timeout.timeout}s"
     error = f"exit {done.returncode}: {done.stderr[-2000:]}"
     try:
         reward = float(json.loads((out / "reward.json").read_text())["reward"])

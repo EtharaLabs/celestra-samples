@@ -1552,19 +1552,20 @@ Judged items are graded in two stages (tests/judge/stages.json): the verifier wr
 
 ### Judged controls
 
-- J-SHARE: oracle (NO), alternate (NO), jshare-w1 (YES), jshare-w2 (YES), jshare-w3 (YES)
-- J-TRIM-LO: oracle (YES), alternate (YES), jtrimlo-w1 (NO), jtrimlo-w2 (NO), jtrimlo-w3 (NO)
-- J-TRIM-HI: oracle (YES), alternate (YES), jtrimhi-w1 (NO), jtrimhi-w2 (NO), jtrimhi-w3 (NO)
-- J-TRIM-IN: oracle (YES), alternate (YES), jtrimin-w1 (NO), jtrimin-w2 (NO), jtrimin-w3 (NO)
-- J-MORX-DEC: oracle (NO), alternate (NO), jmorxdec-w1 (YES), jmorxdec-w2 (YES), jmorxdec-w3 (YES)
-- J-MORX-ENC: oracle (NO), alternate (NO), jmorxenc-w1 (YES), jmorxenc-w2 (YES), jmorxenc-w3 (YES)
-- J-MAL-CLS: oracle (NO), alternate (NO), jmalcls-w1 (YES), jmalcls-w2 (YES), jmalcls-w3 (YES)
-- J-MAL-STATE: oracle (NO), alternate (NO), jmalstate-w1 (YES), jmalstate-w2 (YES), jmalstate-w3 (YES)
-- J-MAL-LIGORD: oracle (NO), alternate (NO), jmalligord-w1 (YES), jmalligord-w2 (YES), jmalligord-w3 (YES)
-- J-MAL-LIGLEN: oracle (NO), alternate (NO), jmalliglen-w1 (YES), jmalliglen-w2 (YES), jmalliglen-w3 (YES)
-- J-MAL-LIGVAL: oracle (NO), alternate (NO), jmalligval-w1 (YES), jmalligval-w2 (YES), jmalligval-w3 (YES)
+- J-SHARE: oracle (NO), alternate (NO), jshare-w1 (YES), jshare-w2 (YES), jshare-w3 (YES), alternate2 (NO)
+- J-TRIM-LO: oracle (YES), alternate (YES), jtrimlo-w1 (NO), jtrimlo-w2 (NO), jtrimlo-w3 (NO), alternate2 (YES)
+- J-TRIM-HI: oracle (YES), alternate (YES), jtrimhi-w1 (NO), jtrimhi-w2 (NO), jtrimhi-w3 (NO), alternate2 (YES)
+- J-TRIM-IN: oracle (YES), alternate (YES), jtrimin-w1 (NO), jtrimin-w2 (NO), jtrimin-w3 (NO), alternate2 (YES)
+- J-MORX-DEC: oracle (NO), alternate (NO), jmorxdec-w1 (YES), jmorxdec-w2 (YES), jmorxdec-w3 (YES), alternate2 (NO)
+- J-MORX-ENC: oracle (NO), alternate (NO), jmorxenc-w1 (YES), jmorxenc-w2 (YES), jmorxenc-w3 (YES), alternate2 (NO)
+- J-MAL-CLS: oracle (NO), alternate (NO), jmalcls-w1 (YES), jmalcls-w2 (YES), jmalcls-w3 (YES), alternate2 (NO)
+- J-MAL-STATE: oracle (NO), alternate (NO), jmalstate-w1 (YES), jmalstate-w2 (YES), jmalstate-w3 (YES), alternate2 (NO)
+- J-MAL-LIGORD: oracle (NO), alternate (NO), jmalligord-w1 (YES), jmalligord-w2 (YES), jmalligord-w3 (YES), alternate2 (NO)
+- J-MAL-LIGLEN: oracle (NO), alternate (NO), jmalliglen-w1 (YES), jmalliglen-w2 (YES), jmalliglen-w3 (YES), alternate2 (NO)
+- J-MAL-LIGVAL: oracle (NO), alternate (NO), jmalligval-w1 (YES), jmalligval-w2 (YES), jmalligval-w3 (YES), alternate2 (NO)
 - case oracle: the reference fix (upstream PR 4158 with its stacked PR 4159 and PR 4161)
 - case alternate: the reference restructured: a tag-keyed encoding choice and a renamed classic converter
+- case alternate2: the reference with the classic state-table converter class renamed and its tag dispatch written in an equivalent inverted form (behaviour identical to oracle)
 - case jshare-w1: copies the four morph action classes as mort-only classes
 - case jshare-w2: copies the state-table and state classes as mort-only classes
 - case jshare-w3: gives the classic converter its own copy of the state-table TTX code

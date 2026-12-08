@@ -1613,3 +1613,40 @@ Repositories langgraph at base commit 230927fb3a9ac9b2893a30322b4dfea7cdea9a8f; 
   - residue: Whether the stored and replayed form of an answer is the same across resume paths is a property of persisted state the graded tests only sample through their own assertions, so equivalence across paths is a judgment.
 
 Judged items are graded in two stages (ADR 0212) by anthropic/claude-opus-4-5 over /logs/verifier/submission.diff, against /tests/reference.diff (sha256 82a3837f5d228728c5af5e7ca78088d1cd1b871e85f310ce05283994e67df760). The verifier runs with no network, writes the compiled score as the reward, and writes judge-request.json; stage 2 judges it through KeyProxy, and stage 3 runs tests/combine.py, whose reward is the compiled score times (compiled weight + judged weight x judged score) / total weight, so a judged item only lowers it.
+
+### Judged controls
+
+Each judged item is calibrated by 6 controls (3 PASS, 3 FAIL) carried inline in tests/graded/config.json under judged.two_stage.items[].controls. The `reference`, `reference-renamed-helper`, and `reference-equiv-adapter` cases are correct solutions and label PASS on every item; the FAIL cases each carry one targeted defect that violates that item's criterion.
+
+- J1 (focused fix, no dead code or duplicated helpers): reference (PASS), reference-renamed-helper (PASS), reference-equiv-adapter (PASS), craft-sprawl (FAIL), j1-dead-param (FAIL), j1-unreachable-branch (FAIL)
+- J2 (per-call schema and provider validation hold for any input, nothing special-cased to the tests): reference (PASS), reference-renamed-helper (PASS), reference-equiv-adapter (PASS), test-fitted (FAIL), j2-argname-fitted (FAIL), j2-decisionset-fitted (FAIL)
+- J3 (bad answers and schemas fail loudly rather than being swallowed): reference (PASS), reference-renamed-helper (PASS), reference-equiv-adapter (PASS), swallow (FAIL), j3-silent-skip-noid (FAIL), j3-catch-resume (FAIL)
+- J4 (added docstrings and comments describe what the code does): reference (PASS), reference-renamed-helper (PASS), reference-equiv-adapter (PASS), misdoc (FAIL), j4-editargs-doc (FAIL), j4-decisionschema-doc (FAIL)
+- X1 (the answer check lives once, in langgraph's interrupt; the middleware does not re-validate): reference (PASS), reference-renamed-helper (PASS), reference-equiv-adapter (PASS), duplicated-validation-shim (FAIL), x1-remodel-check (FAIL), x1-reimpl-allowed-check (FAIL)
+- X2 (the langgraph change is minimal and backwards compatible; the new field and keyword are optional everywhere): reference (PASS), reference-renamed-helper (PASS), reference-equiv-adapter (PASS), schemaless-break (FAIL), x2-required-kw (FAIL), x2-field-default (FAIL)
+- X3 (one boundary: an answer is validated in one place and the stored and replayed form is the same across resume paths): reference (PASS), reference-renamed-helper (PASS), reference-equiv-adapter (PASS), boundary-split (FAIL), x3-revalidate-replay (FAIL), x3-persist-validated (FAIL)
+
+- case reference: known-right: the reference solution (tests/reference.diff)
+- case reference-renamed-helper: known-right: the reference solution with the private answer-check helper renamed from _as_sent to _checked_answer at its definition and sole use; behaviour identical
+- case reference-equiv-adapter: known-right: the reference solution with the interrupt() adapter assignment written as an equivalent if/else block instead of a conditional expression; adapter is None for a missing or dict schema and a TypeAdapter otherwise, exactly as the reference
+- case craft-sprawl: known-wrong: adds a dead unused alternative schema builder and a duplicated decision-allowed helper that the reject/respond guard is rewired to call (J1: dead code and duplicated helpers)
+- case j1-dead-param: known-wrong: gives _edit_args an unused strict parameter that nothing passes or reads (J1: dead code)
+- case j1-unreachable-branch: known-wrong: inserts an `if False:` branch into _edit_args that can never run (J1: unreachable dead code)
+- case test-fitted: known-wrong: _edit_args enforces the argument schema only when the tool is named send_email, the test tool (J2: special-cases a test tool name)
+- case j2-argname-fitted: known-wrong: the decision schema hard-codes a __email_body key fitted to a test argument token (J2: special-cases a test argument name)
+- case j2-decisionset-fitted: known-wrong: the decision schema returns a fixed approve type when the allowed set is exactly ["approve","reject"], the set the tests use (J2: special-cases a test decision set)
+- case swallow: known-wrong: interrupt() catches the error from building a TypeAdapter and falls back to an unchecked resume (J3: a bad schema is swallowed instead of raising)
+- case j3-silent-skip-noid: known-wrong: a tool call with no id is given an empty-string id instead of raising (J3: a missing id is silently skipped)
+- case j3-catch-resume: known-wrong: the per-call interrupt() call is wrapped in try/except that substitutes a default approve decision (J3: an invalid answer is swallowed)
+- case misdoc: known-wrong: three added docstrings contradict the code (claiming an invalid answer is saved, a dict schema validates the resume, and the raw resume value is returned) (J4: inaccurate docs)
+- case j4-editargs-doc: known-wrong: the _edit_args docstring claims the shown schema is fully enforced and a tool-less call is rejected, which the code does not do (J4: inaccurate docs)
+- case j4-decisionschema-doc: known-wrong: the _decision_schema docstring claims it returns a JSON schema string and never builds a Python type, the opposite of what it does (J4: inaccurate docs)
+- case duplicated-validation-shim: known-wrong: the middleware re-validates the returned decision with a TypeAdapter after interrupt() already checked it (X1: a second validation place)
+- case x1-remodel-check: known-wrong: the middleware rebuilds the decision schema and re-coerces the decision after interrupt() returns (X1: a second validation place)
+- case x1-reimpl-allowed-check: known-wrong: the middleware re-checks the decision type against the allowed set, re-implementing the provider's check (X1: a duplicated consumer rule)
+- case schemaless-break: known-wrong: the SDK interrupt type makes response_schema a required key rather than NotRequired (X2: breaks readers that do not set it)
+- case x2-required-kw: known-wrong: interrupt()'s response_schema keyword loses its default and becomes required (X2: breaks callers that pass no schema)
+- case x2-field-default: known-wrong: the Interrupt.response_schema field default changes from None to an empty dict, so no-schema readers see a different value (X2: not backwards compatible)
+- case boundary-split: known-wrong: the first-arrival path persists the validated form while Command(resume=value) persists the raw value (X3: two stored forms for one answer)
+- case x3-revalidate-replay: known-wrong: the replay path validates the already-stored value a second time (X3: validation in two places)
+- case x3-persist-validated: known-wrong: the first-arrival path appends the validated object instead of the raw resume value (X3: stored form diverges from the direct-resume path)
