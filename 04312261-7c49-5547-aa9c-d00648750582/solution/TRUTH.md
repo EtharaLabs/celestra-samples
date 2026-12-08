@@ -1,7 +1,7 @@
 <!-- FORGE-CANARY-BEGIN -->
-<!-- FORGE-CANARY-SLOT-1: a24d69d496e08818fa619e41b58cd9f6d620e8625c0cb10ee96c2f972ed068cf -->
-<!-- FORGE-CANARY-SLOT-2: 587c1b9570e3a135387df57d9adcc2846bbc21e9ec7b10cbf026a5b01c9bcf3a -->
-<!-- FORGE-CANARY-SLOT-3: d261d0b447984f33d20d169edb4ac36db2c2f05e207203b4f1de78187cd83eca -->
+<!-- FORGE-CANARY-SLOT-1: 86618fce21001f943ab7b5841a1d410006660c75d767a4c8550cf9cd757c7c7c -->
+<!-- FORGE-CANARY-SLOT-2: a1e0522178865a2d0164d4660e01e25921e3a75ed8fcac119b954266c76ba542 -->
+<!-- FORGE-CANARY-SLOT-3: 2331a6c6aecd9d1b98912092ab7fe626f0f5f1ba5155a88280ae1595f57d1309 -->
 <!-- FORGE-CANARY-END -->
 
 <!-- GENERATED SECTION. DO NOT HAND-EDIT. -->
@@ -711,4 +711,24 @@ Repository pybamm-team/PyBaMM at base commit fe6784fb08d386950d546f75c95849a7ede
 - J4 (deliverable.instruction, craft, weight 1, EFFECT, judged): The docstrings and comments the change adds or edits describe accurately what the code does, including how segments restart per input set, how sensitivities are carried across a change of model, how Modulo discontinuities are expanded, and when a SolverError is raised.
   - residue: Whether prose describes code truthfully is a semantic judgment: no deterministic check compares a docstring's claims with the behaviour of the code it documents.
 
-Judged items are graded in two stages (ADR 0212) by openai/gpt-6.1-sol over /logs/verifier/submission.diff, against /tests/reference.diff (sha256 bbceb85514d9bc7a9cf46b8486a2f44025980196354b646a58c36eb8f12ccda1). The verifier runs with no network, writes the compiled score as the reward, and writes judge-request.json; stage 2 judges it through KeyProxy, and stage 3 runs tests/combine.py, whose reward is the compiled score times (compiled weight + judged weight x judged score) / total weight, so a judged item only lowers it.
+Judged items are graded in two stages (ADR 0212) by anthropic/claude-sonnet-5-5 over /logs/verifier/submission.diff, against /tests/reference.diff (sha256 bbceb85514d9bc7a9cf46b8486a2f44025980196354b646a58c36eb8f12ccda1). The verifier runs with no network, writes the compiled score as the reward, and writes judge-request.json; stage 2 judges it on the host through Trinity's claude-code route over 20 trials per item, and stage 3 runs tests/combine.sh in the pinned verifier image python:3.12-slim-bookworm@sha256:6a0e06f5ba0b373d051aabd3fffb9b873f27f9a2a3a14bcbe37dee6f0e3bbc70, whose reward is the compiled score times (compiled weight + judged weight x judged score) / total weight, so a judged item only lowers it.
+
+### Judged controls
+
+- J1: reference (PASS), column-stack (PASS), stale-comment (PASS), swallow (FAIL), misdoc (FAIL), period-skip (FAIL), craft-sprawl (FAIL), dead-helper (FAIL), duplicated-interp (FAIL)
+- J2: reference (PASS), craft-sprawl (PASS), swallow (PASS), misdoc (PASS), dead-helper (PASS), period-skip (PASS), stale-comment (PASS), test-fitted (FAIL), hardcoded-switch (FAIL), named-inputs (FAIL)
+- J3: reference (PASS), craft-sprawl (PASS), misdoc (PASS), dead-helper (PASS), duplicated-interp (PASS), named-inputs (PASS), stale-comment (PASS), swallow (FAIL), period-skip (FAIL), missing-sens-warned (FAIL)
+- J4: reference (PASS), craft-sprawl (PASS), dead-helper (PASS), duplicated-interp (PASS), period-skip (FAIL), hardcoded-switch (FAIL), misdoc (FAIL), missing-sens-warned (FAIL), stale-comment (FAIL)
+- case column-stack: the reference fix with the restart-sensitivity columns built by np.column_stack, an equivalent form
+- case craft-sprawl: re-implements the sensitivity selection in a second helper beside the one the fix adds
+- case dead-helper: adds a _segment_bounds helper that nothing calls
+- case duplicated-interp: inlines a second copy of the segment interpolation-time logic beside the helper that already does it
+- case hardcoded-switch: reads the switch time from an input named t_switch instead of evaluating the discontinuity event
+- case misdoc: documents the restart sensitivities as positional and the initial-state scaling as input-independent, contrary to the code
+- case missing-sens-warned: warns and continues when the continued solution lacks requested sensitivities, while its docstring still promises a SolverError
+- case named-inputs: special-cases the input names a and b when selecting restart sensitivities
+- case period-skip: skips a non-positive input period instead of raising the solver's own error
+- case reference: the reference fix, which meets every judged criterion
+- case stale-comment: states the opposite of what the code does about fmod at a reset and about the rounding of reset times
+- case swallow: zero-fills a missing sensitivity instead of raising the solver's own error
+- case test-fitted: restarts input sets from their final state only while at most two sets are running

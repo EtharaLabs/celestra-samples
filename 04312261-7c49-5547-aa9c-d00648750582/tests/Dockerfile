@@ -87,6 +87,7 @@ COPY graded/ /tests/graded/
 # The glob also carries a wrapper's moved original (.trinity-bundle-test.sh), because Harbor
 # runs a verifier built from tests/Dockerfile as bundled and never uploads tests/ into it.
 COPY judge/ /tests/judge/
+COPY judge-controls/ /tests/judge-controls/
 COPY *.sh run_graded.py score.py reward.toml test_output.py judge.toml reference.diff combine.py /tests/
 RUN chmod 0755 /tests/*.sh \
  && mkdir -p /logs/verifier \

@@ -3,6 +3,7 @@
 !combine.py
 !graded
 !judge
+!judge-controls
 !judge.toml
 !reference.diff
 !requirements-solvers.txt

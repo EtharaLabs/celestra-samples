@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 LOGS = Path("/logs/verifier")
 TESTS = Path("/tests")
@@ -37,7 +38,7 @@ def reward_kit(name: str, files: tuple[str, ...], env: dict[str, str]) -> tuple[
     for file in files:
         shutil.copyfile(TESTS / file, scan / file)
     done = subprocess.run(["rewardkit", str(scan), "--workspace", "/grading/repo", "--output", str(out / "reward.json")],
-                          env=env, capture_output=True, text=True, check=False)
+                          env=env, capture_output=True, text=True, check=False, timeout=CONFIG["timeout_sec"])
     error = f"exit {done.returncode}: {done.stderr[-2000:]}"
     try:
         reward = float(json.loads((out / "reward.json").read_text())["reward"])
@@ -62,13 +63,19 @@ def criterion_scores(details: object) -> dict[str, float]:
     return found
 
 
-def write_request(stage: dict[str, object], compiled: dict[str, float]) -> None:
+def write_request(stage: dict[str, Any], compiled: dict[str, float]) -> None:
     """ADR 0212 stage 1: the trinity.judge-request/v1 record stage 2 reads, among the verifier artifacts."""
+    controls = TESTS / "judge-controls"
+    items = [
+        {"id": item["id"], "criterion": item["criterion"],
+         "controls": [{**row, "output": (controls / f"{row['caseId']}.diff").read_text()} for row in item["controls"]]}
+        for item in stage["items"]
+    ]
     request = {
         "schemaVersion": "trinity.judge-request/v1",
         **{key: stage[key] for key in ("provider", "model", "temperature", "seed", "trials", "passLabel")},
         "prompt": (TESTS / "judge" / "prompt.md").read_text(),
-        "items": stage["items"],
+        "items": items,
         "output": (LOGS / "submission.diff").read_text(),
         "compiled": compiled,
     }

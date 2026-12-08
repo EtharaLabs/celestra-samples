@@ -1,7 +1,7 @@
 # GENERATED SECTION. DO NOT HAND-EDIT.
 
 [judge]
-judge = "openai/gpt-6.1-sol"
+judge = "anthropic/claude-sonnet-5-5"
 files = ["/logs/verifier/submission.diff"]
 reference = "/tests/reference.diff"
 
