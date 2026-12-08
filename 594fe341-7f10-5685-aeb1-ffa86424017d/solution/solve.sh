@@ -1,8 +1,5 @@
 #!/bin/bash
 # FORGE-CANARY-BEGIN
-# FORGE-CANARY-SLOT-1: 2684b0b2a550f0065210a04f68e105d25df414586798a1844263d79dd0257b24
-# FORGE-CANARY-SLOT-2: eddf2e75c7420328f22b95ce32d9f1505cae47564369c359a57fbe17d53be916
-# FORGE-CANARY-SLOT-3: 00f61037f6be9482aa057e248e2d016978834c8aeb583036923223518ea10ebe
 # FORGE-CANARY-END
 # Reference fix: the unified diff below is applied to the checkout at its pinned base commit.
 # The image has neither git nor patch, so a short Python script applies it and checks every
