@@ -29,6 +29,9 @@ of that package at that commit; the existing behaviour it names must keep workin
 - `url.fragment` carries a request URL's fragment component.
 - `aws.request.url` carries the request URL recorded for an AWS call.
 - `localhost` is the default host the SDK's own transports and tests address.
+- `reason` is a field the stdlib-HTTP (`httplib`/`http.client`) breadcrumb records in its `data`
+  mapping, holding the response's HTTP reason phrase (for example `"OK"` for a 200), beside the
+  method, status code, and URL the same breadcrumb records.
 
 ## Client hooks and events
 

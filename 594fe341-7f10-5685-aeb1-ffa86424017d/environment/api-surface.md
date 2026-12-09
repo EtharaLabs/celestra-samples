@@ -36,6 +36,12 @@ A graph invocation returns a mapping, and `stream()` yields chunks keyed the sam
   as typed handles for nested named agents. `langchain.agents._subagent_transformer.SubagentTransformer`
   seeds it from `init()`, which returns `{"subagents": ...}`, and `create_agent` registers that
   transformer so the channel appears on a run's stream.
+- `between` is an ordinary graph state channel: a graph whose state schema declares a `between`
+  field exposes it like any other channel, so it is an accepted input key, a key of the returned
+  mapping, and a key of the per-channel chunks `stream()` yields. A graph that lists its channels,
+  e.g. `stream_channels=["output", "between"]`, streams and returns both under those exact names,
+  so an update-mode chunk reads `{"<node>": {"between": ..., "output": ...}}`. The name is the
+  schema author's, spelled exactly as declared.
 
 ## State schemas
 
@@ -86,3 +92,12 @@ accepted input key and a key of the returned state, spelled exactly as declared.
 - `location` gives where in the text an item was found.
 - `reasoning` carries the explanation recorded with a detection.
 - `internal` marks an item the pipeline keeps rather than surfaces.
+
+## Grader configuration
+
+The task runs its graded files against more than one pinned checkout, so the grader configuration
+names which checkout each graded file belongs to.
+
+- `repository` is the field each graded-files entry carries, holding the name of the checkout the
+  entry's path is resolved against; the grader matches it to a configured checkout's `name` before
+  running that file. The value is the checkout's name, spelled exactly as the configuration declares.
