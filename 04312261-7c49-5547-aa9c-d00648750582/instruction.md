@@ -18,7 +18,7 @@ PyBaMM splits an integration into segments at discontinuities, such as `pybamm.t
 
 - Solving across discontinuities continues every input set from the state and sensitivities it reached at the discontinuity, algebraic states included, with or without consistent initialisation (the IDAKLU `calc_ic` option). An input set that stops on an event keeps its own solution and termination. Integer `t_eval`, discontinuities on `t_eval` points, `t_interp`, and `store_first_last=True` all work.
 - `step()` stops at discontinuities, constant-time ones and `Modulo` resets included, as `solve()` does, and their times appear in the solution. `t_interp` and `store_first_last=True` work with it, including for a step that starts within a float of a discontinuity.
-- `pybamm.Modulo(pybamm.t, period)` with an input period resets where the period puts it for each input set. An infinite period never resets, and a time-dependent period is rejected with an error.
+- `pybamm.Modulo(pybamm.t, period)` with an input period resets where the period puts it for each input set. An infinite period never resets. A time-dependent period, or a constant period that is not positive, raises `pybamm.SolverError`.
 - Sensitivities carried across a change of model are the derivatives of the new model's states, including with an input-dependent reference and scale, and for a state whose starting value depends on an input directly.
 - A continued `step()` never reuses another input's sensitivities. If a continued solution from a solver without `output_variables` has no sensitivities for a requested input, it raises `pybamm.SolverError` naming those inputs.
 - Changing `calculate_sensitivities` between `step()` calls works as it does for `solve()`. A `RuntimeError` for using a solver with a second model leaves `model.calculate_sensitivities` unchanged.
@@ -34,4 +34,4 @@ Existing behaviour must stay as it is:
 
 Other code calls `BaseSolver._get_discontinuity_start_end_indices(model, y0, inputs, t_eval)`, which must keep its signature and keep returning `(start_indices, end_indices, t_eval)`. It must not modify the caller's `t_eval`, and it must accept an integer `t_eval`.
 
-Fix this in the library source under `/app/pybamm/packages/pybamm/src/pybamm`, and keep every other behaviour of PyBaMM unchanged. Only your changes under `/app/pybamm/packages/pybamm/src/pybamm` are kept; changes elsewhere in the repository, including to `pybammsolvers` and the configuration, are discarded.
+Fix this in the library source under `/app/pybamm/packages/pybamm/src/pybamm`, and keep every other behaviour of PyBaMM unchanged.
