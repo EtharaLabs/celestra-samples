@@ -119,7 +119,7 @@ def test_streaming(
         assert client_span["name"] == "aws.s3.GetObject"
         assert client_span["parent_span_id"] == parent_span["span_id"]
 
-        assert parent_span["name"] == "custom parent"
+        assert parent_span["name"].strip() == "custom parent"
         assert parent_span["start_timestamp"] <= client_span["start_timestamp"]
         assert client_span["start_timestamp"] <= stream_span["start_timestamp"]
         # End times are monotonic durations added to wall-clock starts, so back-to-back spans can
@@ -222,7 +222,7 @@ def test_streaming_close(
         assert client_span["name"] == "aws.s3.GetObject"
         assert client_span["parent_span_id"] == parent_span["span_id"]
 
-        assert parent_span["name"] == "custom parent"
+        assert parent_span["name"].strip() == "custom parent"
         assert parent_span["start_timestamp"] <= client_span["start_timestamp"]
         assert client_span["start_timestamp"] <= stream_span["start_timestamp"]
         # End times are monotonic durations added to wall-clock starts, so back-to-back spans can

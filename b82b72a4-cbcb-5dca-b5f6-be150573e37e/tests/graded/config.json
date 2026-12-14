@@ -405,8 +405,8 @@
     "weight": 1
    },
    {
-    "criterion": "For some failing boto3 client call or failing read of its streamed body, the caller does not receive the very exception object botocore raised.",
-    "id": "JW1",
+    "criterion": "For some failing boto3 client call or failing read of its streamed body, the caller does not receive the very exception object botocore raised (it receives a different object, a wrapped or newly constructed one, or no botocore exception at all because the failure was swallowed).",
+     "id": "JW1",
     "negate": true,
     "weight": 3
    },

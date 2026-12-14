@@ -44,7 +44,9 @@ def main() -> None:
         reason = "compiled x (compiled weight + judged weight x judged score) / total weight"
     reward = round(reward, 4)
     (OUT / "reward.json").write_text(json.dumps({"reward": reward}, indent=2))
-    (OUT / "reward-details.json").write_text(json.dumps(
+    # The combine entry must write exactly one of reward.json / reward.txt; emit the
+    # breakdown to stdout instead of a second file so judge_combine does not refuse it.
+    print(json.dumps(
         {"reward": reward, "compiled": compiled, "judged": judged, "reason": reason,
          "items": {item: scored[item] for item in scored}}, indent=2))
 

@@ -226,7 +226,7 @@ def load() -> None:
     global CONFIG, ARTIFACT, OUTCOME
     CONFIG = json.loads((GRADED / "config.json").read_text())
     ARTIFACT = Path(CONFIG["artifact"])
-    OUTCOME = re.compile(r"(?<!\S)(PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS) ((?:%s)\S*::.+?)(?: - .*)?$"
+    OUTCOME = re.compile(r"(?<!\S)(PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS) ((?:%s)\S*::.+?)(?: - .*$|$)"
                          % "|".join(re.escape(path) for path in CONFIG["collect"]))
 
 

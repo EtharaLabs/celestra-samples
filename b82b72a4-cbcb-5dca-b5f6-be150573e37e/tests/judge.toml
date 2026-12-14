@@ -77,7 +77,7 @@ residue = "A property of where in botocore's event sequence the span starts, dec
 
 [[criterion]]
 id = "JW1"
-description = "For some failing boto3 client call or failing read of its streamed body, the caller does not receive the very exception object botocore raised."
+description = "For some failing boto3 client call or failing read of its streamed body, the caller does not receive the very exception object botocore raised (it receives a different object, a wrapped or newly constructed one, or no botocore exception at all because the failure was swallowed)."
 type = "binary"
 weight = 3
 negate = true

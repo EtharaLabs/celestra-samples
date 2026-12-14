@@ -1,7 +1,7 @@
 schema_version = "1.4"
 # score.py writes a weighted-mean score in [0, 1], not a pass/fail bit.
 reward_type = "bounded_continuous"
-artifacts = [{ source = "/app/fonttools", destination = "workspace", exclude = [".git", "__pycache__"] }]
+artifacts = [{ source = "/app/fonttools", destination = "workspace", exclude = [".git", "__pycache__", ".venv"] }]
 
 [task]
 name = "ethara/e399ed3a-ba44-5777-b1bf-7cb0d481d40e"

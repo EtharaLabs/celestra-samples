@@ -59,7 +59,7 @@ def load() -> None:
     global ARTIFACT, OUTCOME
     CONFIG.update(json.loads((GRADED / "config.json").read_text()))
     ARTIFACT = Path(CONFIG["artifact"])
-    OUTCOME = re.compile(r"(?<!\S)(PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS) ((?:%s)::.+?)(?: - .*)?$"
+    OUTCOME = re.compile(r"(?<!\S)(PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS) ((?:%s)::.+?)(?: - .*$|$)"
                          % "|".join(re.escape(g["path"]) for g in CONFIG["graded_files"]))
 
 

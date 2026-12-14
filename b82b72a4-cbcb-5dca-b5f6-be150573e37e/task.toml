@@ -1,7 +1,7 @@
 schema_version = "1.4"
 # score.py writes a weighted-mean score in [0, 1], not a pass/fail bit.
 reward_type = "bounded_continuous"
-artifacts = [{ source = "/app/sentry-python", destination = "workspace", exclude = [".git", "__pycache__"] }]
+artifacts = [{ source = "/app/sentry-python", destination = "workspace", exclude = [".git", "__pycache__", ".venv"] }]
 
 [task]
 name = "ethara/b82b72a4-cbcb-5dca-b5f6-be150573e37e"
