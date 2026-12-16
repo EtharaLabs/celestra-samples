@@ -62,9 +62,9 @@ RUN pip install --no-cache-dir --no-deps --no-build-isolation --no-index --confi
 # Kaniko ignores RUN --mount, so these files are copied in and removed by the step that uses them.
 COPY . /ctx
 RUN mkdir /tests \
- && cp -R /ctx/graded /ctx/judge /ctx/judge-controls /tests/ \
+ && cp -R /ctx/graded /ctx/judge /tests/ \
  && find /ctx -maxdepth 1 -name '*.sh' -exec cp -t /tests/ {} + \
- && cp /ctx/run_graded.py /ctx/score.py /ctx/runner_guard.py /ctx/reward.toml /ctx/test_output.py /ctx/judge.toml /ctx/combine.py /tests/ \
+ && cp /ctx/run_graded.py /ctx/score.py /ctx/runner_guard.py /ctx/reward.toml /ctx/test_output.py /ctx/judge.toml /tests/ \
  && find /tests -type d -exec chmod 0755 {} + \
  && find /tests -type f -exec chmod 0644 {} + \
  && find /tests -maxdepth 1 -name '*.sh' -exec chmod 0755 {} + \
@@ -72,9 +72,6 @@ RUN mkdir /tests \
  && mkdir -p /logs/verifier \
  && chown -R 10001:10001 /grading/repo /logs \
  && rm -rf /root/.cache /ctx
-# Deliver the grader with an explicit COPY so the verifier's grader is provably present
-# at /tests/test.sh (the find-based carry above still carries .trinity-bundle-test.sh).
-COPY test.sh /tests/test.sh
 WORKDIR /grading/repo
 # The image ends as the non-root grader (uid 10001); Harbor still runs the verifier as root via
 # task.toml [verifier] user="root", and test.sh drops to uid 10001 with setpriv when started as root.

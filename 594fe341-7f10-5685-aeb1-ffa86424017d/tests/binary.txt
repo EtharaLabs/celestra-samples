@@ -961,9 +961,9 @@ h11==0.16.0 \
 h2==4.4.1 \
     --hash=sha256:0e25f1462b23c9cb82d9eb02e28bc706dac2a68cb457c6a0d74d63c8a2a5d0e6 \
     --hash=sha256:4e866ffb1a869ae14dd9b5e6beb5c24a13da0495ad72b65925ded182521c1516
-harbor-rewardkit==0.2.1 \
-    --hash=sha256:2d9a3719fc509d9598f39eb0eff5e0b3b43d4040cada1e0a3fa7f79ff7b60561 \
-    --hash=sha256:e0108e9c4367f9850c77feea50ee7428ce6e443dc91c5d73c0fc19b9de56936b
+harbor-rewardkit==0.2.4 \
+    --hash=sha256:3e8db9a5cd0dace49a3f0dbad7b52ad4edb4baca3b20446b421af2e34cad87ab \
+    --hash=sha256:ff715e9f921e448d5b9e607433a87c1ebb7914191c8334330eecfb99f1b15c59
 hatchling==1.33.0 \
     --hash=sha256:415290b84f464d2884303fca8974d38e7b85579069fab02a15db0828fbb1446d \
     --hash=sha256:4c422bd4d554fcff5de5b73e9596f85e41e9f97f7e553d8f7595ecb31a627bef

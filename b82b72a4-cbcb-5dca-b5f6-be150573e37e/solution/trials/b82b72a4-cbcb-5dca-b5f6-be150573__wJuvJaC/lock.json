@@ -1,0 +1,60 @@
+{
+    "schema_version": 2,
+    "task": {
+        "name": "b82b72a4-cbcb-5dca-b5f6-be150573e37e",
+        "version": "1.0.0",
+        "type": "local",
+        "digest": "sha256:08974c91da4ab4dd38b5a8333a81d79498174ce385e47198e3a70e4f1ff3d0d2",
+        "path": "/var/folders/hr/j1qtg6ms7lvcl6pt231bj94m0000gn/T/harbor_task.to6dgyss/b82b72a4-cbcb-5dca-b5f6-be150573e37e"
+    },
+    "install_only": false,
+    "timeout_multiplier": 1.0,
+    "environment_build_timeout_multiplier": 4.0,
+    "agent": {
+        "name": "crossrepo_harness.adapters.reasoning_openhands_sdk:ReasoningOpenHandsSDK",
+        "model_name": "anthropic/claude-opus-5",
+        "skip_model_parsing": false,
+        "skills": [],
+        "resume_trajectory": false,
+        "extra_allowed_hosts": [
+            "host.docker.internal"
+        ],
+        "kwargs": {
+            "config": {
+                "log_completions": true,
+                "log_completions_folder": "/logs/agent/completions"
+            }
+        },
+        "env": {
+            "LLM_BASE_URL": "http://host.docker.internal:8765",
+            "LLM_API_KEY": "kaij****tub",
+            "LLM_DROP_PARAMS": "true"
+        },
+        "mcp_servers": []
+    },
+    "bridge_inputs": {},
+    "skills": [],
+    "environment": {
+        "type": "docker",
+        "force_build": true,
+        "delete": false,
+        "stream": false,
+        "cpu_enforcement_policy": "auto",
+        "memory_enforcement_policy": "auto",
+        "extra_docker_compose": [],
+        "kwargs": {},
+        "extra_allowed_hosts": []
+    },
+    "verifier": {
+        "env": {
+            "JUDGE_PROVIDER": "openai",
+            "JUDGE_MODEL": "gpt-6.1-sol",
+            "REWARDKIT_JUDGE": "openai/gpt-6.1-sol",
+            "CLAUDE_CODE_OAUTH_TOKEN": "",
+            "OPENAI_BASE_URL": "http://host.docker.internal:8788/v1",
+            "OPENAI_API_KEY": "envo****tub"
+        },
+        "disable": false,
+        "environment_mode": "separate"
+    }
+}

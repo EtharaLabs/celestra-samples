@@ -1,0 +1,192 @@
+{
+  "reward": 0.08,
+  "test_score": 0.0,
+  "judge_score": 0.8,
+  "judge": {
+    "status": "scored",
+    "attempts": [
+      "attempt 1: scored"
+    ],
+    "questions": {
+      "J1": {
+        "value": 1.0,
+        "votes": [
+          "yes",
+          "yes",
+          "yes"
+        ],
+        "agreement": 1.0
+      },
+      "J2": {
+        "value": 1.0,
+        "votes": [
+          "yes",
+          "yes",
+          "yes"
+        ],
+        "agreement": 1.0
+      },
+      "J3": {
+        "value": 0.0,
+        "votes": [
+          "no",
+          "no",
+          "no"
+        ],
+        "agreement": 1.0
+      }
+    }
+  },
+  "reward_kit": {
+    "reward": {
+      "kind": "group",
+      "score": 0.08,
+      "aggregation": "weighted-mean",
+      "components": [
+        {
+          "name": "judge",
+          "weight": 0.1,
+          "detail": {
+            "score": 0.8,
+            "criteria": [
+              {
+                "id": "J1",
+                "name": "the_change_to_packages_pybamm_src_pybamm",
+                "value": 1.0,
+                "raw": "yes",
+                "weight": 1.0,
+                "description": "The change to packages/pybamm/src/pybamm is a minimal, coherent fix in the style of the surrounding solver, simulation, and expression-tree code: it is confined to the segment loop, the discontinuity handling, the sensitivity initialisation, and the Modulo discontinuities, reuses the module's existing helpers rather than re-implementing them, and adds no dead code, unrelated refactor, or duplicated logic.",
+                "reasoning": "The changes stay within the specified areas: segment integration and restart, discontinuity discovery and insertion, sensitivity continuation and initialisation, and Modulo reset handling. The extracted segment loop is shared by solve and step, and the implementation reuses existing helpers such as process, filter_discontinuities, _set_consistent_initialization, build_initial_state_mapper, and _check_restart_sensitivities. The added validation and cache handling support sensitivity continuation rather than introducing unrelated functionality. The diff shows no clearly dead additions, unrelated refactoring, or substantial duplicated implementation.",
+                "samples": [
+                  "yes",
+                  "yes",
+                  "yes"
+                ],
+                "agreement": 1.0
+              },
+              {
+                "id": "J2",
+                "name": "the_submitted_change_derives_each_restar",
+                "value": 1.0,
+                "raw": "yes",
+                "weight": 3.0,
+                "description": "The submitted change derives each restart from general solver semantics, for any number of input sets, any discontinuity times, any model, and any requested sensitivities, and does not special-case what the graded tests contain, such as particular models or parameter sets, input names like t_switch, a or b, a fixed number of input sets, or particular t_eval lengths.",
+                "reasoning": "The change derives restarts from solver state and model metadata rather than test-specific cases. It tracks an arbitrary number of active input sets, continues each from its own final state and requested sensitivities, and recomputes consistent initialization at the next segment boundary. Cross-model sensitivity initialization uses Jacobians and the chain rule, and discontinuity times are obtained from model expressions and the integration window. There are no branches keyed to particular models, parameter names or values, input-set counts, or t_eval lengths.",
+                "samples": [
+                  "yes",
+                  "yes",
+                  "yes"
+                ],
+                "agreement": 1.0
+              },
+              {
+                "id": "J3",
+                "name": "the_new_code_keeps_pybamm_s_established",
+                "value": 0.0,
+                "raw": "no",
+                "weight": 1.0,
+                "description": "The new code keeps PyBaMM's established failure behaviour: when a restart, a sensitivity mapping, or a Modulo period cannot be handled, it raises the solver's own error, as the instruction requires for missing sensitivities and time-dependent periods, rather than catching the error, or testing for the condition, and then falling back to the initial conditions, dropping sensitivities, or continuing silently.",
+                "reasoning": "The diff adds SolverError checks for time-dependent Modulo periods and incompatible sensitivity names, but does not consistently preserve the required failure behavior. In _restart_at_discontinuity, requested sensitivities are silently skipped when model.y0S_list is None; when a named sensitivity is absent from last_state._all_sensitivities, direct dictionary indexing raises KeyError rather than SolverError. The sensitivity-mapping path similarly accesses sensitivity data and constructs/evaluates the mapper without converting unsupported mapping failures into SolverError. Thus the new checks do not cover all restart and sensitivity-mapping failures as required.",
+                "samples": [
+                  "no",
+                  "no",
+                  "no"
+                ],
+                "agreement": 1.0
+              }
+            ],
+            "kind": "llm",
+            "judge": {
+              "model": "openai/gpt-6.1-sol",
+              "reasoning_effort": "high",
+              "timeout": 300,
+              "files": [
+                "submission.diff"
+              ],
+              "atif_trajectory": null,
+              "reference": null,
+              "mode": "individual",
+              "samples": 3,
+              "guard": "off"
+            },
+            "judge_output": "--- sample 1 ---\n--- the_change_to_packages_pybamm_src_pybamm ---\n{\n  \"score\": \"yes\",\n  \"reasoning\": \"The changes stay within the specified areas: segment integration and restart, discontinuity discovery and insertion, sensitivity continuation and initialisation, and Modulo reset handling. The extracted segment loop is shared by solve and step rather than duplicated. The implementation reuses existing processing, discontinuity filtering, consistent-initialisation, and initial-state-mapping helpers. The additional validation and caching support those same paths, and the diff shows no clearly unrelated refactor or dead code. Although substantial, the change is coherently organised around the targeted fixes.\"\n}\n\n--- the_submitted_change_derives_each_restar ---\n{\n  \"score\": \"yes\",\n  \"reasoning\": \"The restart logic is derived from solver state rather than test-specific cases. It tracks an arbitrary list of active input sets, carries each set's last state and requested named sensitivities into the next segment, and invokes consistent initialization at the restart time. Cross-model sensitivity initialization uses Jacobians of the initial-state mapping and the chain rule. Discontinuity handling derives times from model expressions, input values, and the integration window. The diff does not branch on particular models, parameter names or values, fixed input-set counts, or particular t_eval lengths.\"\n}\n\n--- the_new_code_keeps_pybamm_s_established ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"The diff adds SolverError checks for time-dependent Modulo periods and missing sensitivities in step(), but does not consistently preserve the required failure behavior. _restart_at_discontinuity silently skips sensitivity restoration when sensitivities are requested but model.y0S_list is None; missing sensitivity entries otherwise produce a raw KeyError rather than SolverError. The sensitivity mapper also substitutes zero for missing previous-model inputs via setdefault instead of rejecting an unresolved mapping. Additionally, _modulo_reset_bracket explicitly falls back to guessed neighboring times when it cannot locate a reset, allowing integration to continue silently.\"\n}\n\n--- sample 2 ---\n--- the_change_to_packages_pybamm_src_pybamm ---\n{\n  \"score\": \"yes\",\n  \"reasoning\": \"The changes stay within the specified areas: segment integration and restart, discontinuity discovery and insertion, sensitivity continuation and initialisation, and Modulo reset handling. The extracted segment loop is shared by solve and step, and the implementation reuses existing helpers such as process, filter_discontinuities, _set_consistent_initialization, build_initial_state_mapper, and _check_restart_sensitivities. The added validation and cache handling support sensitivity continuation rather than introducing unrelated functionality. The diff shows no clearly dead additions, unrelated refactoring, or substantial duplicated implementation.\"\n}\n\n--- the_submitted_change_derives_each_restar ---\n{\n  \"score\": \"yes\",\n  \"reasoning\": \"The change derives restarts from solver state and model metadata rather than test-specific cases. It tracks an arbitrary number of active input sets, continues each from its own final state and requested sensitivities, and recomputes consistent initialization at the next segment boundary. Cross-model sensitivity initialization uses Jacobians and the chain rule, and discontinuity times are obtained from model expressions and the integration window. There are no branches keyed to particular models, parameter names or values, input-set counts, or t_eval lengths.\"\n}\n\n--- the_new_code_keeps_pybamm_s_established ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"The diff adds SolverError checks for time-dependent Modulo periods and incompatible sensitivity names, but does not consistently preserve the required failure behavior. In _restart_at_discontinuity, requested sensitivities are silently skipped when model.y0S_list is None; when a named sensitivity is absent from last_state._all_sensitivities, direct dictionary indexing raises KeyError rather than SolverError. The sensitivity-mapping path similarly accesses sensitivity data and constructs/evaluates the mapper without converting unsupported mapping failures into SolverError. Thus the new checks do not cover all restart and sensitivity-mapping failures as required.\"\n}\n\n--- sample 3 ---\n--- the_change_to_packages_pybamm_src_pybamm ---\n{\n  \"score\": \"yes\",\n  \"reasoning\": \"The changes remain focused on segment integration, discontinuity discovery and insertion, sensitivity continuation/initialisation, and Modulo reset handling. The extracted segment loop is shared by solve and step rather than duplicated, and restart handling reuses _set_consistent_initialization. Discontinuity processing shares evaluation, validation, filtering, and insertion helpers, while sensitivity mapping reuses build_initial_state_mapper. The simulation check directly supports sensitivity continuation. Although substantial, the diff forms a coherent fix and shows no unrelated refactor, unused helper, or materially duplicated implementation.\"\n}\n\n--- the_submitted_change_derives_each_restar ---\n{\n  \"score\": \"yes\",\n  \"reasoning\": \"The restart logic is derived from solver state rather than test-specific cases. It iterates over arbitrary input sets and discontinuity segments, tracks which input sets remain active, and restarts each from its own last state and requested sensitivities before recalculating consistent initialization. Cross-model sensitivity initialization uses Jacobians of the initial-state mapping and the chain rule. Discontinuity handling inspects symbolic operators and evaluates their expressions using the supplied inputs and time window. There are no branches keyed to particular models, input names or values, numbers of input sets, or t_eval lengths.\"\n}\n\n--- the_new_code_keeps_pybamm_s_established ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"Although the change explicitly raises SolverError for unsupported time-dependent Modulo periods and several step-sensitivity mismatches, failure handling is not consistent throughout. _restart_at_discontinuity directly indexes last_state._all_sensitivities[name], so a missing sensitivity raises KeyError rather than SolverError; it also skips sensitivity transfer entirely when model.y0S_list is None despite requested sensitivities. The new sensitivity mapper similarly has no conversion of unsupported mapping failures into SolverError. Additionally, _modulo_reset_bracket explicitly falls back to guessed neighboring floats if it cannot locate a reset, continuing silently rather than reporting that failure.\"\n}",
+            "usage": {
+              "input_tokens": 98727,
+              "output_tokens": 2349,
+              "reasoning_output_tokens": 1117,
+              "total_tokens": 101076,
+              "models": {
+                "openai/gpt-6.1-sol": {
+                  "input_tokens": 98727,
+                  "output_tokens": 2349,
+                  "reasoning_output_tokens": 1117,
+                  "total_tokens": 101076
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "test_output",
+          "weight": 0.9,
+          "detail": {
+            "score": 0.0,
+            "criteria": [
+              {
+                "name": "S1",
+                "value": 0.0,
+                "raw": 0.0,
+                "weight": 1.0,
+                "description": "behaviour_group"
+              },
+              {
+                "name": "S2",
+                "value": 0.0,
+                "raw": 0.0,
+                "weight": 1.0,
+                "description": "behaviour_group"
+              },
+              {
+                "name": "S3",
+                "value": 0.0,
+                "raw": 0.0,
+                "weight": 1.0,
+                "description": "behaviour_group"
+              },
+              {
+                "name": "S4",
+                "value": 0.0,
+                "raw": 0.0,
+                "weight": 1.0,
+                "description": "behaviour_group"
+              },
+              {
+                "name": "S5",
+                "value": 0.0,
+                "raw": 0.0,
+                "weight": 1.0,
+                "description": "behaviour_group"
+              },
+              {
+                "name": "S6",
+                "value": 0.0,
+                "raw": 0.0,
+                "weight": 1.0,
+                "description": "behaviour_group"
+              },
+              {
+                "name": "S7",
+                "value": 0.0,
+                "raw": 0.0,
+                "weight": 1.0,
+                "description": "behaviour_group"
+              }
+            ],
+            "kind": "programmatic"
+          }
+        }
+      ]
+    }
+  },
+  "reward_kit_stderr": []
+}

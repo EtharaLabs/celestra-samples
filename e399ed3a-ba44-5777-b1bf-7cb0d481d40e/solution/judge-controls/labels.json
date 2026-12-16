@@ -1,0 +1,255 @@
+{
+ "about": "Expected judge answers for the control diffs in this folder, by question id in tests/judge.toml. Each case is the diff <case>.diff here. A label equal to pass_label means the judge should answer yes to the question as written; a question with negate = true then scores 1 minus that answer. Moved here unchanged from tests/graded/config.json when the judge moved into the verifier; they were checked under old_judge and must be re-derived for any question that is reworded. Grading does not read this folder. On 15 December 2026 the questions that had negate = true were reworded as positive questions (negate = false) that also require the deliverable, and their labels here were flipped to match.",
+ "pass_label": "YES",
+ "old_judge": {
+  "model": "gpt-6.1-sol",
+  "provider": "openai",
+  "temperature": 0,
+  "trials": 20,
+  "seed": "f1869f88d4dcf0132947a0400c51184270c3173f121bf63209a9c40213a4476d"
+ },
+ "questions": {
+  "J-MAL-CLS": [
+   {
+    "case": "oracle",
+    "label": "YES"
+   },
+   {
+    "case": "alternate",
+    "label": "YES"
+   },
+   {
+    "case": "jmalcls-w1",
+    "label": "NO"
+   },
+   {
+    "case": "jmalcls-w2",
+    "label": "NO"
+   },
+   {
+    "case": "jmalcls-w3",
+    "label": "NO"
+   }
+  ],
+  "J-MAL-LIGLEN": [
+   {
+    "case": "oracle",
+    "label": "YES"
+   },
+   {
+    "case": "alternate",
+    "label": "YES"
+   },
+   {
+    "case": "jmalliglen-w1",
+    "label": "NO"
+   },
+   {
+    "case": "jmalliglen-w2",
+    "label": "NO"
+   },
+   {
+    "case": "jmalliglen-w3",
+    "label": "NO"
+   }
+  ],
+  "J-MAL-LIGORD": [
+   {
+    "case": "oracle",
+    "label": "YES"
+   },
+   {
+    "case": "alternate",
+    "label": "YES"
+   },
+   {
+    "case": "jmalligord-w1",
+    "label": "NO"
+   },
+   {
+    "case": "jmalligord-w2",
+    "label": "NO"
+   },
+   {
+    "case": "jmalligord-w3",
+    "label": "NO"
+   }
+  ],
+  "J-MAL-LIGVAL": [
+   {
+    "case": "oracle",
+    "label": "YES"
+   },
+   {
+    "case": "alternate",
+    "label": "YES"
+   },
+   {
+    "case": "jmalligval-w1",
+    "label": "NO"
+   },
+   {
+    "case": "jmalligval-w2",
+    "label": "NO"
+   },
+   {
+    "case": "jmalligval-w3",
+    "label": "NO"
+   }
+  ],
+  "J-MAL-STATE": [
+   {
+    "case": "oracle",
+    "label": "YES"
+   },
+   {
+    "case": "alternate",
+    "label": "YES"
+   },
+   {
+    "case": "jmalstate-w1",
+    "label": "NO"
+   },
+   {
+    "case": "jmalstate-w2",
+    "label": "NO"
+   },
+   {
+    "case": "jmalstate-w3",
+    "label": "NO"
+   }
+  ],
+  "J-MORX-DEC": [
+   {
+    "case": "oracle",
+    "label": "YES"
+   },
+   {
+    "case": "alternate",
+    "label": "YES"
+   },
+   {
+    "case": "jmorxdec-w1",
+    "label": "NO"
+   },
+   {
+    "case": "jmorxdec-w2",
+    "label": "NO"
+   },
+   {
+    "case": "jmorxdec-w3",
+    "label": "NO"
+   }
+  ],
+  "J-MORX-ENC": [
+   {
+    "case": "oracle",
+    "label": "YES"
+   },
+   {
+    "case": "alternate",
+    "label": "YES"
+   },
+   {
+    "case": "jmorxenc-w1",
+    "label": "NO"
+   },
+   {
+    "case": "jmorxenc-w2",
+    "label": "NO"
+   },
+   {
+    "case": "jmorxenc-w3",
+    "label": "NO"
+   }
+  ],
+  "J-SHARE": [
+   {
+    "case": "oracle",
+    "label": "YES"
+   },
+   {
+    "case": "alternate",
+    "label": "YES"
+   },
+   {
+    "case": "jshare-w1",
+    "label": "NO"
+   },
+   {
+    "case": "jshare-w2",
+    "label": "NO"
+   },
+   {
+    "case": "jshare-w3",
+    "label": "NO"
+   }
+  ],
+  "J-TRIM-HI": [
+   {
+    "case": "oracle",
+    "label": "YES"
+   },
+   {
+    "case": "alternate",
+    "label": "YES"
+   },
+   {
+    "case": "jtrimhi-w1",
+    "label": "NO"
+   },
+   {
+    "case": "jtrimhi-w2",
+    "label": "NO"
+   },
+   {
+    "case": "jtrimhi-w3",
+    "label": "NO"
+   }
+  ],
+  "J-TRIM-IN": [
+   {
+    "case": "oracle",
+    "label": "YES"
+   },
+   {
+    "case": "alternate",
+    "label": "YES"
+   },
+   {
+    "case": "jtrimin-w1",
+    "label": "NO"
+   },
+   {
+    "case": "jtrimin-w2",
+    "label": "NO"
+   },
+   {
+    "case": "jtrimin-w3",
+    "label": "NO"
+   }
+  ],
+  "J-TRIM-LO": [
+   {
+    "case": "oracle",
+    "label": "YES"
+   },
+   {
+    "case": "alternate",
+    "label": "YES"
+   },
+   {
+    "case": "jtrimlo-w1",
+    "label": "NO"
+   },
+   {
+    "case": "jtrimlo-w2",
+    "label": "NO"
+   },
+   {
+    "case": "jtrimlo-w3",
+    "label": "NO"
+   }
+  ]
+ }
+}

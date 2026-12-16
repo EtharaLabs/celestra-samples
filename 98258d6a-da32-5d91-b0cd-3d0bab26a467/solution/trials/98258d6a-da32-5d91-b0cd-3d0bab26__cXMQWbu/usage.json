@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-14T06:09:29+05:30",
+  "trial": "98258d6a-da32-5d91-b0cd-3d0bab26__cXMQWbu",
+  "note": "cost_usd is an API-list-price estimate from token counts (rates as of 2026-09-15); subscription-bridged runs are not billed per token. null cost = model not in the pricing table (USAGE_PRICING_JSON extends it).",
+  "phases": {
+    "trajectory": {
+      "model": "claude-opus-5",
+      "source": "agent/completions",
+      "calls": 448,
+      "tokens": {
+        "input": 896,
+        "output": 305747,
+        "cache_read": 165437602,
+        "cache_write": 2566640,
+        "total": 168310885
+      },
+      "cost_usd": {
+        "input": 0.00448,
+        "output": 7.643675,
+        "cache_read": 82.718801,
+        "cache_write": 16.0415,
+        "total": 106.408456
+      },
+      "reported_cost_usd": 106.408456
+    },
+    "rubric_generation": {
+      "status": "supplied_with_task",
+      "model": null,
+      "source": null,
+      "calls": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "cache_read": 0,
+        "cache_write": 0,
+        "total": 0
+      },
+      "cost_usd": null,
+      "note": "rubric authoring happens upstream; the rubric ships with the task"
+    },
+    "judge": {
+      "model": "openai/gpt-6.1-sol",
+      "source": "verifier/judge_usage.json",
+      "sessions": 1,
+      "calls": 1,
+      "tokens": {
+        "input": 734243,
+        "output": 22027,
+        "cache_read": 27904,
+        "cache_write": 0,
+        "total": 784174
+      },
+      "cost_usd": {
+        "input": 1.468486,
+        "output": 0.22027,
+        "cache_read": 0.00279,
+        "cache_write": 0.0,
+        "total": 1.691546
+      }
+    }
+  },
+  "totals": {
+    "tokens": {
+      "input": 735139,
+      "output": 327774,
+      "cache_read": 165465506,
+      "cache_write": 2566640,
+      "total": 169095059
+    },
+    "cost_usd": 108.100002,
+    "cost_covers_all_phases": true
+  }
+}

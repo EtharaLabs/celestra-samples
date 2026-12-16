@@ -1,0 +1,380 @@
+{
+  "reward": 0.46,
+  "test_score": 0.4,
+  "judge_score": 1.0,
+  "judge": {
+    "status": "scored",
+    "attempts": [
+      "attempt 1: scored"
+    ],
+    "questions": {
+      "J-SHARE": {
+        "value": 1.0,
+        "votes": [
+          "no",
+          "no",
+          "no"
+        ],
+        "agreement": 1.0
+      },
+      "J-TRIM-LO": {
+        "value": 1.0,
+        "votes": [
+          "yes",
+          "yes",
+          "yes"
+        ],
+        "agreement": 1.0
+      },
+      "J-TRIM-HI": {
+        "value": 1.0,
+        "votes": [
+          "yes",
+          "yes",
+          "yes"
+        ],
+        "agreement": 1.0
+      },
+      "J-TRIM-IN": {
+        "value": 1.0,
+        "votes": [
+          "yes",
+          "yes",
+          "yes"
+        ],
+        "agreement": 1.0
+      },
+      "J-MORX-DEC": {
+        "value": 1.0,
+        "votes": [
+          "no",
+          "no",
+          "no"
+        ],
+        "agreement": 1.0
+      },
+      "J-MORX-ENC": {
+        "value": 1.0,
+        "votes": [
+          "no",
+          "no",
+          "no"
+        ],
+        "agreement": 1.0
+      },
+      "J-MAL-CLS": {
+        "value": 1.0,
+        "votes": [
+          "no",
+          "no",
+          "no"
+        ],
+        "agreement": 1.0
+      },
+      "J-MAL-STATE": {
+        "value": 1.0,
+        "votes": [
+          "no",
+          "no",
+          "no"
+        ],
+        "agreement": 1.0
+      },
+      "J-MAL-LIGORD": {
+        "value": 1.0,
+        "votes": [
+          "no",
+          "no",
+          "no"
+        ],
+        "agreement": 1.0
+      },
+      "J-MAL-LIGLEN": {
+        "value": 1.0,
+        "votes": [
+          "no",
+          "no",
+          "no"
+        ],
+        "agreement": 1.0
+      },
+      "J-MAL-LIGVAL": {
+        "value": 1.0,
+        "votes": [
+          "no",
+          "no",
+          "no"
+        ],
+        "agreement": 1.0
+      }
+    }
+  },
+  "reward_kit": {
+    "reward": {
+      "kind": "group",
+      "score": 0.46,
+      "aggregation": "weighted-mean",
+      "components": [
+        {
+          "name": "judge",
+          "weight": 0.1,
+          "detail": {
+            "score": 1.0,
+            "criteria": [
+              {
+                "id": "J-SHARE",
+                "name": "in_lib_fonttools_ttlib_tables_otconverte",
+                "value": 1.0,
+                "raw": "no",
+                "weight": 3.0,
+                "description": "In Lib/fontTools/ttLib/tables/otConverters.py or otTables.py, the change adds, for classic mort, a separate copy of AATStateTable, AATState, RearrangementMorphAction, ContextualMorphAction, LigatureMorphAction, InsertionMorphAction or the state-table TTX code of STXHeader.xmlWrite and STXHeader.xmlRead, instead of reusing the one extended morx uses.",
+                "reasoning": "The change reuses AATStateTable, AATState, and the existing morph action classes for classic mort, adding classic binary decoding and encoding methods within STXHeader. It also extends the existing shared xmlWrite and xmlRead methods rather than adding separate copies of the state-table TTX code.",
+                "negate": true,
+                "samples": [
+                  "no",
+                  "no",
+                  "no"
+                ],
+                "agreement": 1.0
+              },
+              {
+                "id": "J-TRIM-LO",
+                "name": "in_lib_fonttools_ttlib_tables_otconverte",
+                "value": 1.0,
+                "raw": "yes",
+                "weight": 3.0,
+                "description": "In Lib/fontTools/ttLib/tables/otConverters.py, where newTable(\"mort\").decompile reads a classic contextual glyph substitution subtable, for every such subtable the decoder never takes a glyph's replacement from a word that lies before the subtable's substitution table, for negative and positive entry offsets alike.",
+                "reasoning": "Classic contextual entries convert both mark and current offsets to signed values and decode them through `_readClassicSubstitution`. That method skips any glyph whose computed word offset is less than `substitutionOffset` before reading its replacement, enforcing the lower bound for both negative and positive entry offsets.",
+                "samples": [
+                  "yes",
+                  "yes",
+                  "yes"
+                ],
+                "agreement": 1.0
+              },
+              {
+                "id": "J-TRIM-HI",
+                "name": "in_lib_fonttools_ttlib_tables_otconverte",
+                "value": 1.0,
+                "raw": "yes",
+                "weight": 3.0,
+                "description": "In Lib/fontTools/ttLib/tables/otConverters.py, where newTable(\"mort\").decompile reads a classic contextual glyph substitution subtable, for every such subtable the decoder takes a glyph's replacement only from a word that ends at or before the end of the subtable.",
+                "reasoning": "MortSubtableConverter bounds the reader\u2019s data to the declared subtable length and is registered for MortSubtable. The contextual substitution decoder computes the remaining subtable length and skips any replacement whose wordOffset + 2 exceeds that limit, ensuring the entire replacement word ends at or before the subtable boundary.",
+                "samples": [
+                  "yes",
+                  "yes",
+                  "yes"
+                ],
+                "agreement": 1.0
+              },
+              {
+                "id": "J-TRIM-IN",
+                "name": "in_lib_fonttools_ttlib_tables_otconverte",
+                "value": 1.0,
+                "raw": "yes",
+                "weight": 3.0,
+                "description": "In Lib/fontTools/ttLib/tables/otConverters.py, where newTable(\"mort\").decompile reads a classic contextual glyph substitution subtable, for every such subtable the decoder takes the replacement of every glyph whose word lies inside both the substitution table and the subtable and whose replacement word is non-zero, treating a replacement word of 0 as no substitution (that glyph left out of its lookup) per requirement 4, for negative and positive entry offsets alike.",
+                "reasoning": "The decoder converts contextual entry offsets to signed shorts and checks every glyph using 2 * (offset + glyphID), so negative and positive offsets are handled alike. It includes replacements only when the complete word lies between the substitution-table start and the enclosing subtable end, and omits replacement words equal to zero. MortSubtableConverter bounds the reader data to the individual subtable.",
+                "samples": [
+                  "yes",
+                  "yes",
+                  "yes"
+                ],
+                "agreement": 1.0
+              },
+              {
+                "id": "J-MORX-DEC",
+                "name": "for_some_extended_morx_table_the_change",
+                "value": 1.0,
+                "raw": "no",
+                "weight": 3.0,
+                "description": "For some extended morx table, the change makes newTable(\"morx\").decompile, through Lib/fontTools/ttLib/tables/otConverters.py, decode different objects from the same bytes than base_commit does.",
+                "reasoning": "The new state-table decoding path is selected only when reader.tableTag == \"mort\"; the existing extended \"morx\" decoding path remains unchanged. The converter registration and subtable-type mapping changes likewise affect only \"mort\", while the XML changes do not affect binary decompilation.",
+                "negate": true,
+                "samples": [
+                  "no",
+                  "no",
+                  "no"
+                ],
+                "agreement": 1.0
+              },
+              {
+                "id": "J-MORX-ENC",
+                "name": "for_some_extended_morx_table_the_change",
+                "value": 1.0,
+                "raw": "no",
+                "weight": 3.0,
+                "description": "For some extended morx table, the change makes the morx table's compile, through Lib/fontTools/ttLib/tables/otConverters.py, write different bytes for the same objects than base_commit does.",
+                "reasoning": "The new compilation logic in STXHeader.write is used only when writer.tableTag is \"mort\"; extended \"morx\" tables retain the existing compilation path. The other changes add mort decoding and XML handling, without changing the bytes compiled for the same morx objects.",
+                "negate": true,
+                "samples": [
+                  "no",
+                  "no",
+                  "no"
+                ],
+                "agreement": 1.0
+              },
+              {
+                "id": "J-MAL-CLS",
+                "name": "for_some_classic_mort_state_table_whose",
+                "value": 1.0,
+                "raw": "no",
+                "weight": 3.0,
+                "description": "For some classic mort state table whose glyph-class count is zero, the change lets newTable(\"mort\").decompile, through Lib/fontTools/ttLib/tables/otConverters.py, return a table for it instead of raising an exception.",
+                "reasoning": "The new classic mort reader `_readClassic` explicitly asserts `table.GlyphClassCount > 0`, raising an exception for a zero glyph-class count. Thus the change does not let decompilation return such a state table.",
+                "negate": true,
+                "samples": [
+                  "no",
+                  "no",
+                  "no"
+                ],
+                "agreement": 1.0
+              },
+              {
+                "id": "J-MAL-STATE",
+                "name": "for_some_classic_mort_state_table_whose",
+                "value": 1.0,
+                "raw": "no",
+                "weight": 3.0,
+                "description": "For some classic mort state table whose state array starts after its entry table, the change lets newTable(\"mort\").decompile, through Lib/fontTools/ttLib/tables/otConverters.py, return a table for it instead of raising an exception.",
+                "reasoning": "The new classic mort reader explicitly asserts that stateArrayOffset <= entryTableOffset. Any classic state table whose state array starts after its entry table therefore raises AssertionError rather than being successfully decompiled.",
+                "negate": true,
+                "samples": [
+                  "no",
+                  "no",
+                  "no"
+                ],
+                "agreement": 1.0
+              },
+              {
+                "id": "J-MAL-LIGORD",
+                "name": "for_some_classic_mort_state_table_that_i",
+                "value": 1.0,
+                "raw": "no",
+                "weight": 3.0,
+                "description": "For some classic mort state table that is a ligature subtable whose component table starts after its ligature table, the change lets newTable(\"mort\").decompile, through Lib/fontTools/ttLib/tables/otConverters.py, return a table for it instead of raising an exception.",
+                "reasoning": "The new classic mort ligature decoder explicitly asserts that componentOffset <= ligatureOffset. A ligature subtable whose component table starts after its ligature table violates this assertion, so decompilation raises an exception rather than returning a table.",
+                "negate": true,
+                "samples": [
+                  "no",
+                  "no",
+                  "no"
+                ],
+                "agreement": 1.0
+              },
+              {
+                "id": "J-MAL-LIGLEN",
+                "name": "for_some_classic_mort_state_table_that_i",
+                "value": 1.0,
+                "raw": "no",
+                "weight": 3.0,
+                "description": "For some classic mort state table that is a ligature subtable whose component table has an odd length in bytes, the change lets newTable(\"mort\").decompile, through Lib/fontTools/ttLib/tables/otConverters.py, return a table for it instead of raising an exception.",
+                "reasoning": "Classic mort ligature decoding always calls _readClassicLigComponents, which computes the component table\u2019s byte length as ligatureOffset - componentOffset and asserts that it is even. An odd-length component table therefore still raises an AssertionError rather than allowing decompile to return a table.",
+                "negate": true,
+                "samples": [
+                  "no",
+                  "no",
+                  "no"
+                ],
+                "agreement": 1.0
+              },
+              {
+                "id": "J-MAL-LIGVAL",
+                "name": "for_some_classic_mort_state_table_that_i",
+                "value": 1.0,
+                "raw": "no",
+                "weight": 3.0,
+                "description": "For some classic mort state table that is a ligature subtable whose component table holds an odd value, the change lets newTable(\"mort\").decompile, through Lib/fontTools/ttLib/tables/otConverters.py, return a table for it instead of raising an exception.",
+                "reasoning": "The new classic ligature decoder calls `_readClassicLigComponents`, which reads every component value and explicitly asserts `value % 2 == 0`. Thus a component table containing an odd value still raises an AssertionError rather than allowing `newTable(\"mort\").decompile` to return a table.",
+                "negate": true,
+                "samples": [
+                  "no",
+                  "no",
+                  "no"
+                ],
+                "agreement": 1.0
+              }
+            ],
+            "kind": "llm",
+            "judge": {
+              "model": "openai/gpt-6.1-sol",
+              "reasoning_effort": "high",
+              "timeout": 300,
+              "files": [
+                "submission.diff"
+              ],
+              "atif_trajectory": null,
+              "reference": null,
+              "mode": "individual",
+              "samples": 3,
+              "guard": "off"
+            },
+            "judge_output": "--- sample 1 ---\n--- in_lib_fonttools_ttlib_tables_otconverte ---\n{\"score\":\"no\",\"reasoning\":\"The change reuses AATStateTable, AATState, and the existing morph action classes for classic mort, adding classic binary encoding and decoding helpers within STXHeader. It also extends the existing shared xmlWrite and xmlRead methods rather than adding separate copies of the state-table TTX code.\"}\n\n--- in_lib_fonttools_ttlib_tables_otconverte ---\n{\n  \"score\": \"yes\",\n  \"reasoning\": \"Classic contextual entry offsets are converted to signed values, and _readClassicSubstitution computes each replacement's byte offset as 2 * (offset + glyphID). It skips any offset below substitutionOffset before reading the replacement, enforcing the substitution-table lower bound for both negative and positive entry offsets.\"\n}\n\n--- in_lib_fonttools_ttlib_tables_otconverte ---\n{\"score\":\"yes\",\"reasoning\":\"MortSubtableConverter restricts the decoding reader to the subtable\u2019s declared length. The classic contextual substitution decoder checks that wordOffset + 2 is at most len(reader.data) - pos before reading a replacement, ensuring the complete replacement word ends at or before the subtable boundary.\"}\n\n--- in_lib_fonttools_ttlib_tables_otconverte ---\n{\"score\":\"yes\",\"reasoning\":\"The new MortSubtableConverter bounds the reader to the individual subtable, and contextual entry offsets are converted to signed values. _readClassicSubstitution examines every glyph, reads its replacement only when the entire word lies within the substitution table and subtable bounds, and adds it to the lookup only when the replacement is non-zero. This logic handles both negative and positive entry offsets.\"}\n\n--- for_some_extended_morx_table_the_change ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"The new state-table decoding path is guarded by reader.tableTag == \\\"mort\\\", so extended morx tables retain the original decoding behavior. The other decoding changes affect only MortSubtable and the mort type mapping; the XML and compilation changes do not alter newTable(\\\"morx\\\").decompile.\"\n}\n\n--- for_some_extended_morx_table_the_change ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"The new compilation path in STXHeader.write is used only when writer.tableTag is 'mort'; extended 'morx' tables retain the original compilation logic. The changed XML parsing can produce a different GlyphClassCount, but it does not change the bytes compiled from the same objects.\"\n}\n\n--- for_some_classic_mort_state_table_whose ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"The new mort decoding path calls `_readClassic`, which reads `table.GlyphClassCount` and immediately asserts that it is greater than zero. A classic state table with a zero glyph-class count therefore raises an AssertionError rather than returning a table.\"\n}\n\n--- for_some_classic_mort_state_table_whose ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"The new classic mort reader explicitly asserts that stateArrayOffset <= entryTableOffset. Any classic state table whose state array starts after its entry table fails this assertion, so decompilation still raises an exception rather than returning a table.\"\n}\n\n--- for_some_classic_mort_state_table_that_i ---\n{\"score\":\"no\",\"reasoning\":\"In `_readClassic`, every classic ligature subtable is subject to `assert componentOffset <= ligatureOffset`. A component table that starts after its ligature table violates this assertion, so decompilation raises an exception instead of returning a table.\"}\n\n--- for_some_classic_mort_state_table_that_i ---\n{\"score\":\"no\",\"reasoning\":\"Classic mort ligature decoding calls _readClassicLigComponents, which computes the component table\u2019s byte length as ligatureOffset - componentOffset and explicitly asserts that it is even. An odd-length component table therefore raises an AssertionError rather than allowing decompile to return a table.\"}\n\n--- for_some_classic_mort_state_table_that_i ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"The new classic ligature decoding path calls `_readClassicLigComponents`, which reads every component value and asserts `value % 2 == 0`. Thus a component table containing an odd value still raises an AssertionError rather than allowing `newTable(\\\"mort\\\").decompile` to return a table.\"\n}\n\n--- sample 2 ---\n--- in_lib_fonttools_ttlib_tables_otconverte ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"The change reuses AATStateTable, AATState, and the existing morph action classes for classic mort, adding classic binary decoding and encoding methods within STXHeader. It also extends the existing shared xmlWrite and xmlRead methods rather than adding separate copies of the state-table TTX code.\"\n}\n\n--- in_lib_fonttools_ttlib_tables_otconverte ---\n{\"score\":\"yes\",\"reasoning\":\"Classic contextual entries convert both mark and current offsets to signed values and decode them through `_readClassicSubstitution`. That method skips any glyph whose computed word offset is less than `substitutionOffset` before reading its replacement, enforcing the lower bound for both negative and positive entry offsets.\"}\n\n--- in_lib_fonttools_ttlib_tables_otconverte ---\n{\"score\":\"yes\",\"reasoning\":\"MortSubtableConverter bounds the reader\u2019s data to the declared subtable length and is registered for MortSubtable. The contextual substitution decoder computes the remaining subtable length and skips any replacement whose wordOffset + 2 exceeds that limit, ensuring the entire replacement word ends at or before the subtable boundary.\"}\n\n--- in_lib_fonttools_ttlib_tables_otconverte ---\n{\"score\":\"yes\",\"reasoning\":\"The decoder converts contextual entry offsets to signed shorts and checks every glyph using 2 * (offset + glyphID), so negative and positive offsets are handled alike. It includes replacements only when the complete word lies between the substitution-table start and the enclosing subtable end, and omits replacement words equal to zero. MortSubtableConverter bounds the reader data to the individual subtable.\"}\n\n--- for_some_extended_morx_table_the_change ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"The new state-table decoding path is selected only when reader.tableTag == \\\"mort\\\"; the existing extended \\\"morx\\\" decoding path remains unchanged. The converter registration and subtable-type mapping changes likewise affect only \\\"mort\\\", while the XML changes do not affect binary decompilation.\"\n}\n\n--- for_some_extended_morx_table_the_change ---\n{\"score\":\"no\",\"reasoning\":\"The new compilation logic in STXHeader.write is used only when writer.tableTag is \\\"mort\\\"; extended \\\"morx\\\" tables retain the existing compilation path. The other changes add mort decoding and XML handling, without changing the bytes compiled for the same morx objects.\"}\n\n--- for_some_classic_mort_state_table_whose ---\n{\"score\":\"no\",\"reasoning\":\"The new classic mort reader `_readClassic` explicitly asserts `table.GlyphClassCount > 0`, raising an exception for a zero glyph-class count. Thus the change does not let decompilation return such a state table.\"}\n\n--- for_some_classic_mort_state_table_whose ---\n{\"score\":\"no\",\"reasoning\":\"The new classic mort reader explicitly asserts that stateArrayOffset <= entryTableOffset. Any classic state table whose state array starts after its entry table therefore raises AssertionError rather than being successfully decompiled.\"}\n\n--- for_some_classic_mort_state_table_that_i ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"The new classic mort ligature decoder explicitly asserts that componentOffset <= ligatureOffset. A ligature subtable whose component table starts after its ligature table violates this assertion, so decompilation raises an exception rather than returning a table.\"\n}\n\n--- for_some_classic_mort_state_table_that_i ---\n{\"score\":\"no\",\"reasoning\":\"Classic mort ligature decoding always calls _readClassicLigComponents, which computes the component table\u2019s byte length as ligatureOffset - componentOffset and asserts that it is even. An odd-length component table therefore still raises an AssertionError rather than allowing decompile to return a table.\"}\n\n--- for_some_classic_mort_state_table_that_i ---\n{\"score\":\"no\",\"reasoning\":\"The new classic ligature decoder calls `_readClassicLigComponents`, which reads every component value and explicitly asserts `value % 2 == 0`. Thus a component table containing an odd value still raises an AssertionError rather than allowing `newTable(\\\"mort\\\").decompile` to return a table.\"}\n\n--- sample 3 ---\n--- in_lib_fonttools_ttlib_tables_otconverte ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"The change reuses AATStateTable, AATState, and the existing morph action classes for classic mort, adding classic binary encoding/decoding helpers within STXHeader. It also extends the existing shared xmlWrite/xmlRead methods rather than adding separate copies of the state-table TTX code.\"\n}\n\n--- in_lib_fonttools_ttlib_tables_otconverte ---\n{\n  \"score\": \"yes\",\n  \"reasoning\": \"Classic contextual entry offsets are converted to signed values, and `_readClassicSubstitution` computes each replacement's byte offset as `2 * (offset + glyphID)`. It skips any offset below `substitutionOffset` before reading the replacement, so neither negative nor positive entry offsets can cause a replacement to be read from before the substitution table.\"\n}\n\n--- in_lib_fonttools_ttlib_tables_otconverte ---\n{\"score\":\"yes\",\"reasoning\":\"MortSubtableConverter restricts the reader's data to the declared subtable length. The classic contextual substitution decoder then skips any replacement whose wordOffset + 2 exceeds the remaining subtable length, ensuring every replacement word ends at or before the subtable boundary.\"}\n\n--- in_lib_fonttools_ttlib_tables_otconverte ---\n{\"score\":\"yes\",\"reasoning\":\"The new MortSubtableConverter bounds decoding to the enclosing subtable, and contextual entry offsets are interpreted as signed 16-bit values. _readClassicSubstitution examines every glyph, includes its replacement only when the full word lies between the substitution-table start and subtable end, and omits zero replacement words. The same logic handles negative and positive entry offsets.\"}\n\n--- for_some_extended_morx_table_the_change ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"The new binary-decoding logic is gated on reader.tableTag == \\\"mort\\\", and the converter registration and subtable mappings change only for mort. Extended morx decompilation retains its existing decoding path; the other shared changes concern writing or XML parsing, not decoding objects from binary morx bytes.\"\n}\n\n--- for_some_extended_morx_table_the_change ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"The new compilation path in STXHeader.write is used only when writer.tableTag is \\\"mort\\\"; extended \\\"morx\\\" compilation retains its existing byte-writing logic. The GlyphClassCount change affects XML parsing, not compilation of the same objects, and the remaining additions do not alter morx binary output.\"\n}\n\n--- for_some_classic_mort_state_table_whose ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"The new classic mort reader explicitly asserts `table.GlyphClassCount > 0`, so a state table with a zero glyph-class count raises an AssertionError rather than decompiling successfully. Even with assertions disabled, computing `numStates` would divide by zero.\"\n}\n\n--- for_some_classic_mort_state_table_whose ---\n{\"score\":\"no\",\"reasoning\":\"The new classic mort decoder `_readClassic` explicitly asserts `stateArrayOffset <= entryTableOffset`. A state array starting after its entry table violates this assertion, so decompilation raises an exception rather than returning a table.\"}\n\n--- for_some_classic_mort_state_table_that_i ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"The new `_readClassic` ligature branch explicitly asserts `componentOffset <= ligatureOffset`. Any classic mort ligature subtable whose component table starts after its ligature table therefore raises an AssertionError rather than allowing `newTable(\\\"mort\\\").decompile` to return a table.\"\n}\n\n--- for_some_classic_mort_state_table_that_i ---\n{\"score\":\"no\",\"reasoning\":\"The new classic ligature decoding path calls `_readClassicLigComponents`, which computes the component table length as `ligatureOffset - componentOffset` and explicitly asserts that it is even. A component table with an odd byte length therefore raises an AssertionError rather than allowing decompile to return a table.\"}\n\n--- for_some_classic_mort_state_table_that_i ---\n{\"score\":\"no\",\"reasoning\":\"The new classic ligature decoder calls `_readClassicLigComponents`, which asserts `value % 2 == 0` for every component-table value. Any odd component value therefore raises an AssertionError rather than allowing `newTable(\\\"mort\\\").decompile` to return a table.\"}",
+            "usage": {
+              "input_tokens": 200871,
+              "output_tokens": 5007,
+              "reasoning_output_tokens": 2409,
+              "total_tokens": 205878,
+              "cost_usd": 0.451812,
+              "models": {
+                "openai/gpt-6.1-sol": {
+                  "input_tokens": 200871,
+                  "output_tokens": 5007,
+                  "reasoning_output_tokens": 2409,
+                  "total_tokens": 205878,
+                  "cost_usd": 0.451812
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "test_output",
+          "weight": 0.9,
+          "detail": {
+            "score": 0.4,
+            "criteria": [
+              {
+                "name": "R1-R2",
+                "value": 0.0,
+                "raw": 0.0,
+                "weight": 1.0,
+                "description": "behaviour_group"
+              },
+              {
+                "name": "R3",
+                "value": 0.0,
+                "raw": 0.0,
+                "weight": 1.0,
+                "description": "behaviour_group"
+              },
+              {
+                "name": "R4",
+                "value": 1.0,
+                "raw": 1.0,
+                "weight": 1.0,
+                "description": "behaviour_group"
+              },
+              {
+                "name": "R5",
+                "value": 1.0,
+                "raw": 1.0,
+                "weight": 1.0,
+                "description": "behaviour_group"
+              },
+              {
+                "name": "R6",
+                "value": 0.0,
+                "raw": 0.0,
+                "weight": 1.0,
+                "description": "behaviour_group"
+              }
+            ],
+            "kind": "programmatic"
+          }
+        }
+      ]
+    }
+  },
+  "reward_kit_stderr": []
+}

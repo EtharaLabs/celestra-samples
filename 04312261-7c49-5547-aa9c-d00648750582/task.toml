@@ -1,6 +1,6 @@
 schema_version = "1.4"
 reward_type = "bounded_continuous"
-artifacts = [{ source = "/app/pybamm", destination = "workspace", exclude = [".git", "__pycache__"] }]
+artifacts = [{ source = "/app/pybamm", destination = "workspace", exclude = [".git", "__pycache__", ".venv"] }]
 
 [task]
 name = "ethara/04312261-7c49-5547-aa9c-d00648750582"
@@ -10,19 +10,30 @@ authors = [{ name = "kshitij.sharma", email = "kshitij.sharma@ethara.ai" }]
 keywords = ["pybamm", "battery-modelling", "ode-dae", "sensitivities", "domainfix", "python"]
 
 [metadata]
+harbor_release = "0.24.0"
 null_floor = 0.0
 discrimination_weight = 1.0
 platforms = ["linux/amd64", "linux/arm64"]
 
 [verifier]
 timeout_sec = 1800
-network_mode = "no-network"
+network_mode = "allowlist"
+allowed_hosts = ["api.openai.com"]
 environment_mode = "separate"
-# test.sh starts as root only to make the submission readable, then grades as uid 10001.
+# test.sh starts as root: it makes the submission readable, runs the tests as uid 10001
+# without the judge variables, then scores the run and calls the judge as root.
 user = "root"
 
+[verifier.env]
+OPENAI_API_KEY = "${OPENAI_API_KEY:-}"
+OPENAI_BASE_URL = "${OPENAI_BASE_URL:-https://api.openai.com/v1}"
+LITELLM_LOCAL_MODEL_COST_MAP = "True"
+
 [verifier.environment]
-network_mode = "no-network"
+docker_image = "426628337772.dkr.ecr.ap-south-1.amazonaws.com/envora:04312261-verifier@sha256:3ba1033f88881eb627536584fba94fd3f7aa4af18804819823011b3867fc8893"
+resolved_image_digest = "sha256:3ba1033f88881eb627536584fba94fd3f7aa4af18804819823011b3867fc8893"
+network_mode = "allowlist"
+allowed_hosts = ["api.openai.com"]
 build_timeout_sec = 3600
 cpus = 2
 memory_mb = 4096
@@ -35,6 +46,8 @@ network_mode = "no-network"
 user = "10001"
 
 [environment]
+docker_image = "426628337772.dkr.ecr.ap-south-1.amazonaws.com/envora:04312261-env@sha256:d0403a22bac445b2d4cac791d0f7beeb2c8f8b2ab2d81775a5cc75801308a21e"
+resolved_image_digest = "sha256:d0403a22bac445b2d4cac791d0f7beeb2c8f8b2ab2d81775a5cc75801308a21e"
 network_mode = "no-network"
 build_timeout_sec = 3600
 cpus = 2

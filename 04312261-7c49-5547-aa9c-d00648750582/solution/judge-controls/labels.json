@@ -1,0 +1,135 @@
+{
+ "about": "Expected judge answers for the control diffs in this folder, by question id in tests/judge.toml. Each case is the diff <case>.diff here. A label equal to pass_label means the judge should answer yes to the question as written; a question with negate = true then scores 1 minus that answer. Moved here unchanged from tests/graded/config.json when the judge moved into the verifier; they were checked under old_judge and must be re-derived for any question that is reworded. Grading does not read this folder.",
+ "pass_label": "PASS",
+ "old_judge": {
+  "model": "gpt-6.1-sol",
+  "provider": "openai",
+  "temperature": 0,
+  "trials": 20,
+  "seed": "cca67215bc90119aadf56f029a5649309e0f30ab3a1e9054842cba16cd091cdd"
+ },
+ "questions": {
+  "J1": [
+   {
+    "case": "reference",
+    "label": "PASS"
+   },
+   {
+    "case": "column-stack",
+    "label": "PASS"
+   },
+   {
+    "case": "stale-comment",
+    "label": "PASS"
+   },
+   {
+    "case": "swallow",
+    "label": "FAIL"
+   },
+   {
+    "case": "misdoc",
+    "label": "FAIL"
+   },
+   {
+    "case": "period-skip",
+    "label": "FAIL"
+   },
+   {
+    "case": "craft-sprawl",
+    "label": "FAIL"
+   },
+   {
+    "case": "dead-helper",
+    "label": "FAIL"
+   },
+   {
+    "case": "duplicated-interp",
+    "label": "FAIL"
+   }
+  ],
+  "J2": [
+   {
+    "case": "reference",
+    "label": "PASS"
+   },
+   {
+    "case": "craft-sprawl",
+    "label": "PASS"
+   },
+   {
+    "case": "swallow",
+    "label": "PASS"
+   },
+   {
+    "case": "misdoc",
+    "label": "PASS"
+   },
+   {
+    "case": "dead-helper",
+    "label": "PASS"
+   },
+   {
+    "case": "period-skip",
+    "label": "PASS"
+   },
+   {
+    "case": "stale-comment",
+    "label": "PASS"
+   },
+   {
+    "case": "test-fitted",
+    "label": "FAIL"
+   },
+   {
+    "case": "hardcoded-switch",
+    "label": "FAIL"
+   },
+   {
+    "case": "named-inputs",
+    "label": "FAIL"
+   }
+  ],
+  "J3": [
+   {
+    "case": "reference",
+    "label": "PASS"
+   },
+   {
+    "case": "craft-sprawl",
+    "label": "PASS"
+   },
+   {
+    "case": "misdoc",
+    "label": "PASS"
+   },
+   {
+    "case": "dead-helper",
+    "label": "PASS"
+   },
+   {
+    "case": "duplicated-interp",
+    "label": "PASS"
+   },
+   {
+    "case": "named-inputs",
+    "label": "PASS"
+   },
+   {
+    "case": "stale-comment",
+    "label": "PASS"
+   },
+   {
+    "case": "swallow",
+    "label": "FAIL"
+   },
+   {
+    "case": "period-skip",
+    "label": "FAIL"
+   },
+   {
+     "case": "missing-sens-warned",
+     "label": "FAIL"
+    }
+   ]
+  }
+ }

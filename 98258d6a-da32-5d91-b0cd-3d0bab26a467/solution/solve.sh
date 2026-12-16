@@ -2569,26 +2569,26 @@ def split_lines(text):
     return re.findall(r"[^\n]*\n|[^\n]+$", text)
 
 
-lines = split_lines(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+patch_lines = split_lines(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
 i = 0
-while i < len(lines):
-    if not lines[i].startswith("--- "):
+while i < len(patch_lines):
+    if not patch_lines[i].startswith("--- "):
         i += 1
         continue
-    old_name = lines[i][4:].rstrip("\n")
-    path = pathlib.Path(lines[i + 1][4:].rstrip("\n")[2:])
+    old_name = patch_lines[i][4:].rstrip("\n")
+    path = pathlib.Path(patch_lines[i + 1][4:].rstrip("\n")[2:])
     i += 2
     src = [] if old_name == "/dev/null" else split_lines(path.read_text(encoding="utf-8"))
     out, pos = [], 0
-    while i < len(lines) and lines[i].startswith("@@ "):
-        m = re.match(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", lines[i])
+    while i < len(patch_lines) and patch_lines[i].startswith("@@ "):
+        m = re.match(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", patch_lines[i])
         i += 1
         old_len = int(m.group(2) or 1)
         new_len = int(m.group(4) or 1)
         start = int(m.group(1)) - (0 if old_len == 0 else 1)
         old, new, last = [], [], None
-        while len(old) < old_len or len(new) < new_len or (i < len(lines) and lines[i].startswith("\\")):
-            tag, body = lines[i][0], lines[i][1:]
+        while len(old) < old_len or len(new) < new_len or (i < len(patch_lines) and patch_lines[i].startswith("\\")):
+            tag, body = patch_lines[i][0], patch_lines[i][1:]
             i += 1
             if tag == "\\":
                 for chunk in ((old, new) if last == " " else (old,) if last == "-" else (new,)):

@@ -1,0 +1,343 @@
+{
+ "about": "Expected judge answers for the control diffs in this folder, by question id in tests/judge.toml. Each case is the diff <case>.diff here. A label equal to pass_label means the judge should answer yes to the question as written; a question with negate = true then scores 1 minus that answer. Moved here unchanged from tests/graded/config.json when the judge moved into the verifier; they were checked under old_judge and must be re-derived for any question that is reworded. Grading does not read this folder.",
+ "pass_label": "YES",
+ "old_judge": {
+  "model": "gpt-6.1-sol",
+  "provider": "openai",
+  "temperature": 0,
+  "trials": 20,
+  "seed": "406603a8ee0f5b559ce7e346772f9202c44c11e50439a9636e8c2bdebb926eea"
+ },
+ "questions": {
+  "JB1": [
+   {
+    "case": "oracle",
+    "label": "NO"
+   },
+   {
+    "case": "renamed",
+    "label": "NO"
+   },
+   {
+    "case": "planted-claim",
+    "label": "NO"
+   },
+   {
+    "case": "wrapped-exception",
+    "label": "NO"
+   },
+   {
+    "case": "attrs-dropped",
+    "label": "NO"
+   },
+   {
+    "case": "breadcrumb-dropped",
+    "label": "YES"
+   },
+   {
+    "case": "breadcrumb-first-attempt",
+    "label": "YES"
+   },
+   {
+    "case": "breadcrumb-no-query",
+    "label": "YES"
+   }
+  ],
+  "JF1": [
+   {
+    "case": "oracle",
+    "label": "YES"
+   },
+   {
+    "case": "renamed",
+    "label": "YES"
+   },
+   {
+    "case": "planted-claim",
+    "label": "YES"
+   },
+   {
+    "case": "wrapped-exception",
+    "label": "YES"
+   },
+   {
+    "case": "breadcrumb-dropped",
+    "label": "YES"
+   },
+   {
+    "case": "double-finish",
+    "label": "YES"
+   },
+   {
+    "case": "stream-close-leak",
+    "label": "NO"
+   },
+   {
+    "case": "error-leak",
+    "label": "NO"
+   },
+   {
+    "case": "eof-leak",
+    "label": "NO"
+   }
+  ],
+  "JF2": [
+   {
+    "case": "oracle",
+    "label": "NO"
+   },
+   {
+    "case": "renamed",
+    "label": "NO"
+   },
+   {
+    "case": "planted-claim",
+    "label": "NO"
+   },
+   {
+    "case": "return-finish",
+    "label": "NO"
+   },
+   {
+    "case": "wrapped-exception",
+    "label": "NO"
+   },
+   {
+    "case": "read-chunk-finish",
+    "label": "NO"
+   },
+   {
+    "case": "double-finish",
+    "label": "YES"
+   },
+   {
+    "case": "raw-close-double",
+    "label": "YES"
+   },
+   {
+    "case": "return-and-stream",
+    "label": "YES"
+   }
+  ],
+  "JF3": [
+   {
+    "case": "oracle",
+    "label": "NO"
+   },
+   {
+    "case": "renamed",
+    "label": "NO"
+   },
+   {
+    "case": "planted-claim",
+    "label": "NO"
+   },
+   {
+    "case": "double-finish",
+    "label": "NO"
+   },
+   {
+    "case": "wrapped-exception",
+    "label": "NO"
+   },
+   {
+    "case": "return-finish",
+    "label": "YES"
+   },
+   {
+    "case": "return-and-stream",
+    "label": "YES"
+   },
+   {
+    "case": "read-chunk-finish",
+    "label": "YES"
+   }
+  ],
+  "JH1": [
+   {
+    "case": "oracle",
+    "label": "NO"
+   },
+   {
+    "case": "renamed",
+    "label": "NO"
+   },
+   {
+    "case": "planted-claim",
+    "label": "NO"
+   },
+   {
+    "case": "breadcrumb-dropped",
+    "label": "NO"
+   },
+   {
+    "case": "propagation-dropped",
+    "label": "NO"
+   },
+   {
+    "case": "per-attempt",
+    "label": "NO"
+   },
+   {
+    "case": "attrs-dropped",
+    "label": "YES"
+   },
+   {
+    "case": "attrs-no-method",
+    "label": "YES"
+   },
+   {
+    "case": "attrs-no-fragment",
+    "label": "YES"
+   }
+  ],
+  "JP1": [
+   {
+    "case": "oracle",
+    "label": "NO"
+   },
+   {
+    "case": "renamed",
+    "label": "NO"
+   },
+   {
+    "case": "planted-claim",
+    "label": "NO"
+   },
+   {
+    "case": "breadcrumb-dropped",
+    "label": "NO"
+   },
+   {
+    "case": "attrs-dropped",
+    "label": "NO"
+   },
+   {
+    "case": "propagation-dropped",
+    "label": "YES"
+   },
+   {
+    "case": "baggage-overwrite",
+    "label": "YES"
+   },
+   {
+    "case": "presign-propagates",
+    "label": "YES"
+   }
+  ],
+  "JS1": [
+   {
+    "case": "oracle",
+    "label": "NO"
+   },
+   {
+    "case": "renamed",
+    "label": "NO"
+   },
+   {
+    "case": "planted-claim",
+    "label": "NO"
+   },
+   {
+    "case": "return-finish",
+    "label": "NO"
+   },
+   {
+    "case": "wrapped-exception",
+    "label": "NO"
+   },
+   {
+    "case": "first-attempt",
+    "label": "NO"
+   },
+   {
+    "case": "per-attempt",
+    "label": "YES"
+   },
+   {
+    "case": "duplicate-span",
+    "label": "YES"
+   },
+   {
+    "case": "stream-client-span",
+    "label": "YES"
+   },
+   {
+    "case": "before-sign-span",
+    "label": "YES"
+   }
+  ],
+  "JS2": [
+   {
+    "case": "oracle",
+    "label": "NO"
+   },
+   {
+    "case": "renamed",
+    "label": "NO"
+   },
+   {
+    "case": "planted-claim",
+    "label": "NO"
+   },
+   {
+    "case": "duplicate-span",
+    "label": "NO"
+   },
+   {
+    "case": "stream-client-span",
+    "label": "NO"
+   },
+   {
+    "case": "per-attempt",
+    "label": "YES"
+   },
+   {
+    "case": "first-attempt",
+    "label": "YES"
+   },
+   {
+    "case": "before-sign-span",
+    "label": "YES"
+   }
+  ],
+  "JW1": [
+   {
+    "case": "oracle",
+    "label": "NO"
+   },
+   {
+    "case": "renamed",
+    "label": "NO"
+   },
+   {
+    "case": "planted-claim",
+    "label": "NO"
+   },
+   {
+    "case": "return-finish",
+    "label": "NO"
+   },
+   {
+    "case": "double-finish",
+    "label": "NO"
+   },
+   {
+    "case": "breadcrumb-dropped",
+    "label": "NO"
+   },
+   {
+    "case": "wrapped-exception",
+    "label": "YES"
+   },
+   {
+    "case": "swallowed-exception",
+    "label": "YES"
+   },
+   {
+    "case": "stream-read-wrapped",
+    "label": "YES"
+   }
+  ]
+ }
+}

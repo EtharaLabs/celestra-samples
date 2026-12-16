@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "model": "openai/gpt-6.1-sol",
+  "sessions": [
+    {
+      "at": "2026-12-15T08:41:52+05:30",
+      "model": "openai/gpt-6.1-sol",
+      "wire": "rewardkit",
+      "calls": 1,
+      "tokens": {
+        "input": 120105,
+        "output": 13304,
+        "cache_read": 0,
+        "cache_write": 0,
+        "total": 133409
+      },
+      "source": "verifier/reward-details.json"
+    }
+  ],
+  "totals": {
+    "input": 120105,
+    "output": 13304,
+    "cache_read": 0,
+    "cache_write": 0,
+    "total": 133409
+  },
+  "cost_usd": {
+    "input": 0.24021,
+    "output": 0.13304,
+    "cache_read": 0.0,
+    "cache_write": 0.0,
+    "total": 0.37325
+  }
+}

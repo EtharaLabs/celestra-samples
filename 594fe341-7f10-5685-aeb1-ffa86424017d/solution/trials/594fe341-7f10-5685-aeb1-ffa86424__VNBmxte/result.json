@@ -1,0 +1,159 @@
+{
+  "id": "a16812fe-4851-434a-8110-49ad880473a3",
+  "task_name": "ethara/594fe341-7f10-5685-aeb1-ffa86424017d",
+  "trial_name": "594fe341-7f10-5685-aeb1-ffa86424__VNBmxte",
+  "trial_uri": "file:///Users/macbookpro/Documents/Abhay/Projects/Engineering/RL-Environments/celestra-workspace/celestra-standalone/envora-harness-1/output/langchain2/2026-12-15__07-34-49/594fe341-7f10-5685-aeb1-ffa86424__VNBmxte",
+  "task_id": {
+    "path": "/var/folders/hr/j1qtg6ms7lvcl6pt231bj94m0000gn/T/harbor_task.ptc1p2_8/594fe341-7f10-5685-aeb1-ffa86424017d"
+  },
+  "source": null,
+  "task_checksum": "73bd50fce5a4dce2b085a60add6e07ac1f05698636d73b1441b74ffdfb6a3715",
+  "config": {
+    "task": {
+      "path": "/var/folders/hr/j1qtg6ms7lvcl6pt231bj94m0000gn/T/harbor_task.ptc1p2_8/594fe341-7f10-5685-aeb1-ffa86424017d",
+      "git_url": null,
+      "git_commit_id": null,
+      "name": null,
+      "ref": null,
+      "overwrite": false,
+      "download_dir": null,
+      "source": null
+    },
+    "trial_name": "594fe341-7f10-5685-aeb1-ffa86424__VNBmxte",
+    "trials_dir": "output/langchain2/2026-12-15__07-34-49",
+    "install_only": false,
+    "timeout_multiplier": 1.0,
+    "agent_timeout_multiplier": null,
+    "verifier_timeout_multiplier": null,
+    "agent_setup_timeout_multiplier": null,
+    "environment_build_timeout_multiplier": 4.0,
+    "agent": {
+      "name": "crossrepo_harness.adapters.reasoning_openhands_sdk:ReasoningOpenHandsSDK",
+      "import_path": null,
+      "model_name": "anthropic/claude-opus-5",
+      "base_url": null,
+      "model_api_key_name": null,
+      "model_api_format": null,
+      "skip_model_parsing": false,
+      "n_concurrent": null,
+      "concurrency_group": null,
+      "skills": [],
+      "override_timeout_sec": null,
+      "override_setup_timeout_sec": null,
+      "max_timeout_sec": null,
+      "resume_trajectory": false,
+      "load_trajectory": null,
+      "extra_allowed_hosts": [
+        "host.docker.internal"
+      ],
+      "kwargs": {
+        "config": {
+          "log_completions": true,
+          "log_completions_folder": "/logs/agent/completions"
+        }
+      },
+      "env": {
+        "LLM_BASE_URL": "http://host.docker.internal:8765",
+        "LLM_API_KEY": "kaij****tub",
+        "LLM_DROP_PARAMS": "true"
+      },
+      "mcp_servers": []
+    },
+    "user_agent": null,
+    "environment": {
+      "type": "docker",
+      "import_path": null,
+      "force_build": true,
+      "delete": false,
+      "stream": false,
+      "cpu_enforcement_policy": "auto",
+      "memory_enforcement_policy": "auto",
+      "override_cpus": null,
+      "override_memory_mb": null,
+      "override_storage_mb": null,
+      "override_gpus": null,
+      "override_tpu": null,
+      "mounts": null,
+      "extra_docker_compose": [],
+      "kwargs": {},
+      "extra_allowed_hosts": []
+    },
+    "verifier": {
+      "override_timeout_sec": null,
+      "max_timeout_sec": null,
+      "env": {
+        "JUDGE_PROVIDER": "openai",
+        "JUDGE_MODEL": "gpt-6.1-sol",
+        "REWARDKIT_JUDGE": "openai/gpt-6.1-sol",
+        "CLAUDE_CODE_OAUTH_TOKEN": "",
+        "OPENAI_BASE_URL": "http://host.docker.internal:8788/v1",
+        "OPENAI_API_KEY": "envo****tub"
+      },
+      "disable": false
+    },
+    "artifacts": [],
+    "extra_instruction_paths": [],
+    "extra_instructions": [],
+    "job_id": "2536b365-df8e-424c-97f4-4319e621ed1b",
+    "source_trial": null
+  },
+  "agent_info": {
+    "name": "openhands-sdk",
+    "version": "1.58.2",
+    "model_info": {
+      "name": "claude-opus-5",
+      "provider": "anthropic"
+    }
+  },
+  "agent_result": {
+    "n_input_tokens": 36803159,
+    "n_cache_tokens": 36468799,
+    "n_output_tokens": 156568,
+    "cost_usd": 24.2378545,
+    "model_usage": null,
+    "rollout_details": null,
+    "metadata": null
+  },
+  "verifier_result": {
+    "rewards": {
+      "reward": 0.7929
+    },
+    "assay": {
+      "score_deterministic": 1.0,
+      "gate": 0,
+      "if_score": null,
+      "if_status": "absent",
+      "verifier_mode": "separate",
+      "verifier_trusted": true
+    }
+  },
+  "verifier_environment_mode": "separate",
+  "exception_info": null,
+  "started_at": "2026-12-15T02:04:59.564797Z",
+  "finished_at": "2026-12-15T03:11:50.827263Z",
+  "environment_setup": {
+    "started_at": "2026-12-15T02:04:59.917177Z",
+    "finished_at": "2026-12-15T02:05:08.860337Z"
+  },
+  "agent_setup": {
+    "started_at": "2026-12-15T02:05:08.860453Z",
+    "finished_at": "2026-12-15T02:05:20.353208Z"
+  },
+  "agent_execution": {
+    "started_at": "2026-12-15T02:05:20.355117Z",
+    "finished_at": "2026-12-15T03:07:42.108223Z"
+  },
+  "verifier": {
+    "started_at": "2026-12-15T03:07:51.583062Z",
+    "finished_at": "2026-12-15T03:11:50.827140Z"
+  },
+  "step_results": null,
+  "assay": {
+    "score_deterministic": 1.0,
+    "gate": 0,
+    "if_score": null,
+    "if_status": "absent",
+    "verifier_mode": "separate",
+    "verifier_trusted": true
+  }
+}

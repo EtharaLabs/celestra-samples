@@ -1,9 +1,7 @@
 *
 !binary.txt
-!combine.py
 !graded
 !judge
-!judge-controls
 !judge.toml
 !option_guard.py
 !requirements-tools.txt

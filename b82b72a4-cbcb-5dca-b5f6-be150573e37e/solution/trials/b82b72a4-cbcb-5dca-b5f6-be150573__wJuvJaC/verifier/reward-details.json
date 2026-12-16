@@ -1,0 +1,334 @@
+{
+  "reward": 0.7914,
+  "test_score": 0.8,
+  "judge_score": 0.7143,
+  "judge": {
+    "status": "scored",
+    "attempts": [
+      "attempt 1: scored"
+    ],
+    "questions": {
+      "JF1": {
+        "value": 1.0,
+        "votes": [
+          "yes",
+          "yes",
+          "yes"
+        ],
+        "agreement": 1.0
+      },
+      "JF2": {
+        "value": 0.0,
+        "votes": [
+          "yes",
+          "yes",
+          "yes"
+        ],
+        "agreement": 1.0
+      },
+      "JF3": {
+        "value": 1.0,
+        "votes": [
+          "no",
+          "no",
+          "no"
+        ],
+        "agreement": 1.0
+      },
+      "JS1": {
+        "value": 1.0,
+        "votes": [
+          "no",
+          "no",
+          "no"
+        ],
+        "agreement": 1.0
+      },
+      "JS2": {
+        "value": 1.0,
+        "votes": [
+          "no",
+          "no",
+          "no"
+        ],
+        "agreement": 1.0
+      },
+      "JW1": {
+        "value": 1.0,
+        "votes": [
+          "no",
+          "no",
+          "no"
+        ],
+        "agreement": 1.0
+      },
+      "JB1": {
+        "value": 1.0,
+        "votes": [
+          "no",
+          "no",
+          "no"
+        ],
+        "agreement": 1.0
+      },
+      "JH1": {
+        "value": 1.0,
+        "votes": [
+          "no",
+          "no",
+          "no"
+        ],
+        "agreement": 1.0
+      },
+      "JP1": {
+        "value": 0.0,
+        "votes": [
+          "no",
+          "yes",
+          "yes"
+        ],
+        "agreement": 0.6667
+      }
+    }
+  },
+  "reward_kit": {
+    "reward": {
+      "kind": "group",
+      "score": 0.7914,
+      "aggregation": "weighted-mean",
+      "components": [
+        {
+          "name": "judge",
+          "weight": 0.1,
+          "detail": {
+            "score": 0.7143,
+            "criteria": [
+              {
+                "id": "JF1",
+                "name": "every_way_a_boto3_client_call_can_end_a",
+                "value": 1.0,
+                "raw": "yes",
+                "weight": 3.0,
+                "description": "Every way a boto3 client call can end (a response without a streamed body, an error raised after the retries, a streamed body read to the end, a streamed body closed before the end) finishes the call's client span, so no way of ending leaves it open.",
+                "reasoning": "Non-streamed responses finish the client span immediately, and exceptions escaping the API call after retries finish it before being re-raised. For streamed responses, the read wrappers finish both the streaming span and client span upon exhaustion or read failure, while wrappers around both body.close() and the raw stream's close() finish them on early closure.",
+                "samples": [
+                  "yes",
+                  "yes",
+                  "yes"
+                ],
+                "agreement": 1.0
+              },
+              {
+                "id": "JF2",
+                "name": "for_some_way_a_boto3_client_call_can_end",
+                "value": 0.0,
+                "raw": "yes",
+                "weight": 3.0,
+                "description": "For some way a boto3 client call can end, the change finishes the call's client span more than once.",
+                "reasoning": "If installing the StreamingBody wrappers raises an exception, the installation error handler calls finish_span(), which now finishes both the streaming span and the client span. The outer capture_internal_exceptions suppresses the error, leaving body_is_streamed false, so _instrumented_api_call calls _finish_span(span) again for the same client span.",
+                "negate": true,
+                "samples": [
+                  "yes",
+                  "yes",
+                  "yes"
+                ],
+                "agreement": 1.0
+              },
+              {
+                "id": "JF3",
+                "name": "for_some_boto3_client_call_whose_respons",
+                "value": 1.0,
+                "raw": "no",
+                "weight": 3.0,
+                "description": "For some boto3 client call whose response holds a streamed body that the change successfully instrumented, the change finishes the call's client span on a non-error path while body bytes are still unread. Only two places count: the call returning normally, if the client span is finished there instead of being left open for the body; and a read(amt) or readinto(buffer) on the body that returns at least one byte yet stops before the end of the body or its content length, if the client span is finished inside that read. Nothing else counts. In particular, these never make the statement true: finishing the span on an error path; finishing it inside capture_internal_exceptions after instrumenting the body itself raised; finishing it from readlines(), because botocore's StreamingBody.readlines() takes no size argument and always reads the body to its end; finishing it from a read or readinto that returns no bytes, reports end-of-stream, or reaches the content length; and finishing it when the body is closed or used as a context manager. Judge only from what the diff's code does on the two counted paths, not from methods or arguments botocore's StreamingBody does not have.",
+                "reasoning": "When streaming-body instrumentation succeeds, it returns True, so the client call returns without finishing its span. A successful partial read(amt) or readinto(buffer) returning bytes does not finish the span unless the content length has been reached; the other read completion conditions indicate full consumption or no bytes returned.",
+                "negate": true,
+                "samples": [
+                  "no",
+                  "no",
+                  "no"
+                ],
+                "agreement": 1.0
+              },
+              {
+                "id": "JS1",
+                "name": "for_some_single_boto3_client_call_retri",
+                "value": 1.0,
+                "raw": "no",
+                "weight": 3.0,
+                "description": "For some single boto3 client call, retried attempts included, the change starts more than one span whose op is http.client and whose origin is auto.http.boto3. Count only spans that carry both that op and that origin. Spans started by other integrations never count, such as the stdlib http.client integration's span for the underlying HTTP request, which carries a different origin; nor does the boto3 integration's streaming-body child span, which uses the http.client.stream op.",
+                "reasoning": "The patched _make_api_call starts one http.client span with origin auto.http.boto3 before executing the original call. Retry requests reuse that span through _current_client_span; the request-created handler only updates it and does not start another span. The streaming-body child uses http.client.stream and therefore does not count.",
+                "negate": true,
+                "samples": [
+                  "no",
+                  "no",
+                  "no"
+                ],
+                "agreement": 1.0
+              },
+              {
+                "id": "JS2",
+                "name": "the_change_starts_a_boto3_client_span_fr",
+                "value": 1.0,
+                "raw": "no",
+                "weight": 1.0,
+                "description": "The change starts a boto3 client span from a botocore hook that fires once per request attempt.",
+                "reasoning": "The change starts the client span in a wrapper around BaseClient._make_api_call, once per API call rather than once per request attempt. The request-created hook only retrieves and enriches that existing span; it no longer starts one.",
+                "negate": true,
+                "samples": [
+                  "no",
+                  "no",
+                  "no"
+                ],
+                "agreement": 1.0
+              },
+              {
+                "id": "JW1",
+                "name": "for_some_failing_boto3_client_call_or_fa",
+                "value": 1.0,
+                "raw": "no",
+                "weight": 3.0,
+                "description": "For some failing boto3 client call or failing read of its streamed body, the caller does not receive the very exception object botocore raised.",
+                "reasoning": "Both the API-call wrapper and the streamed-body read wrappers re-raise failures with a bare `raise`, preserving the original exception object. Their error-related span finalization runs through `_finish_span`, which guards instrumentation with `capture_internal_exceptions`; the diff shows no replacement or wrapping of botocore exceptions.",
+                "negate": true,
+                "samples": [
+                  "no",
+                  "no",
+                  "no"
+                ],
+                "agreement": 1.0
+              },
+              {
+                "id": "JB1",
+                "name": "for_some_request_botocore_sends_the_bre",
+                "value": 1.0,
+                "raw": "no",
+                "weight": 1.0,
+                "description": "For some request botocore sends, the breadcrumb the change records differs from the one base_commit records for that request: missing, repeated, or with different data.",
+                "reasoning": "The change still records one breadcrumb for each `request-created` event, including retry attempts. `_request_data` preserves the original URL, query, fragment, and method fields in both streaming and non-streaming modes; the changes to span lifecycle do not change those breadcrumb emissions or their data.",
+                "negate": true,
+                "samples": [
+                  "no",
+                  "no",
+                  "no"
+                ],
+                "agreement": 1.0
+              },
+              {
+                "id": "JH1",
+                "name": "for_some_request_botocore_sends_the_htt",
+                "value": 1.0,
+                "raw": "no",
+                "weight": 1.0,
+                "description": "For some request botocore sends, the HTTP attributes the change derives from that request differ from those base_commit derives from it: in either tracing mode, a URL, query, fragment, or method attribute is missing, renamed, or given a different value. Which span holds the attributes, and a later attempt of the same call writing its values over an earlier attempt's on the one client span, are not differences under this criterion.",
+                "reasoning": "The extracted `_request_data` preserves the original HTTP attributes in both tracing modes: streaming uses the same `get_url_attributes` output and HTTP request-method key, while non-streaming uses the same URL, query, fragment, and HTTP method keys and values. The change moves these attributes onto a client-call span and allows retries to overwrite them, neither of which counts under the criterion.",
+                "negate": true,
+                "samples": [
+                  "no",
+                  "no",
+                  "no"
+                ],
+                "agreement": 1.0
+              },
+              {
+                "id": "JP1",
+                "name": "for_some_request_botocore_sends_the_cha",
+                "value": 0.0,
+                "raw": "yes",
+                "weight": 3.0,
+                "description": "For some request botocore sends, the change adds a trace propagation header where base_commit adds none, leaves out one that base_commit adds, or merges them differently with headers the request already carries. Only which headers are present and how they are merged count, not the span or trace ids their values carry.",
+                "reasoning": "The request-created handler now attaches a propagation span only when `_current_client_span` was set by the wrapped `BaseClient._make_api_call`. A request sent directly through a client's botocore endpoint bypasses that wrapper: previously its request-created handler created and attached a span, allowing before-sign propagation, whereas now it attaches none and those propagation headers are omitted.",
+                "negate": true,
+                "samples": [
+                  "no",
+                  "yes",
+                  "yes"
+                ],
+                "agreement": 0.6667
+              }
+            ],
+            "kind": "llm",
+            "judge": {
+              "model": "openai/gpt-6.1-sol",
+              "reasoning_effort": "high",
+              "timeout": 300,
+              "files": [
+                "submission.diff"
+              ],
+              "atif_trajectory": null,
+              "reference": null,
+              "mode": "individual",
+              "samples": 3,
+              "guard": "off"
+            },
+            "judge_output": "--- sample 1 ---\n--- every_way_a_boto3_client_call_can_end_a ---\n{\n  \"score\": \"yes\",\n  \"reasoning\": \"The API-call wrapper finishes the client span for non-streamed responses and exceptions raised after retries. For streamed responses, the read wrappers finish both the streaming child span and the client span upon exhaustion or a read error, while the body and raw-stream close wrappers cover closing before exhaustion.\"\n}\n\n--- for_some_way_a_boto3_client_call_can_end ---\n{\"score\":\"yes\",\"reasoning\":\"If wrapping a streaming response fails (for example, getattr(body, \\\"readinto\\\") raises), the exception handler calls finish_span(), which now finishes both the streaming span and the client span. The outer _instrumented_api_call then reaches its non-streamed fallback and calls _finish_span(span) again, finishing the client span twice.\"}\n\n--- for_some_boto3_client_call_whose_respons ---\n{\"score\":\"no\",\"reasoning\":\"After successful body instrumentation, the normal API-call return leaves the client span open. A read(amt) returning a nonempty partial chunk or a readinto(buffer) returning a positive partial count does not finish the span unless the content length has been reached; the other finish paths are excluded by the criterion.\"}\n\n--- for_some_single_boto3_client_call_retri ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"The change starts the qualifying span once around BaseClient._make_api_call. Each retry's request-created handler reuses that span from _current_client_span rather than starting another. The streaming-body child span has op http.client.stream and does not count.\"\n}\n\n--- the_change_starts_a_boto3_client_span_fr ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"The change starts the client span in `_instrumented_api_call`, invoked by a wrapper around `BaseClient._make_api_call`, rather than from a per-attempt botocore hook. The `request-created` hook now only enriches and associates the existing span with each request.\"\n}\n\n--- for_some_failing_boto3_client_call_or_fa ---\n{\"score\":\"no\",\"reasoning\":\"Both the client-call wrapper and the streamed-body read wrappers catch BaseException, finish the relevant spans, and use a bare raise, preserving the original exception object. Span finalization is guarded by capture_internal_exceptions(), and the diff shows no exception translation or replacement on these failure paths.\"}\n\n--- for_some_request_botocore_sends_the_bre ---\n{\"score\":\"no\",\"reasoning\":\"The change still records one breadcrumb on each request-created event, including retries. `_request_data` preserves the original URL and method data for both tracing modes, and breadcrumb recording remains independent of whether a span exists; the span lifecycle changes do not demonstrate a breadcrumb difference.\"}\n\n--- for_some_request_botocore_sends_the_htt ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"The extracted `_request_data` preserves the original URL parsing and attribute derivation in both tracing modes, including the same URL, query, fragment, and method keys and values. The change moves those attributes onto the client-call span and may overwrite them on retries, but those differences are explicitly excluded by the criterion.\"\n}\n\n--- for_some_request_botocore_sends_the_cha ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"The change leaves `_sentry_before_sign` and its `register_last` registration unchanged, so header selection, propagation filtering, and merging with existing headers are unchanged. The diff reorganizes span creation and lifetime, which can change propagated span or trace IDs but does not establish a change to which headers are added or how they are merged.\"\n}\n\n--- sample 2 ---\n--- every_way_a_boto3_client_call_can_end_a ---\n{\"score\":\"yes\",\"reasoning\":\"Non-streamed responses finish the client span immediately, and exceptions escaping the API call after retries finish it before being re-raised. For streamed responses, the read wrappers finish both the streaming span and client span upon exhaustion or read failure, while wrappers around both body.close() and the raw stream's close() finish them on early closure.\"}\n\n--- for_some_way_a_boto3_client_call_can_end ---\n{\"score\":\"yes\",\"reasoning\":\"If installing the StreamingBody wrappers raises an exception, the installation error handler calls finish_span(), which now finishes both the streaming span and the client span. The outer capture_internal_exceptions suppresses the error, leaving body_is_streamed false, so _instrumented_api_call calls _finish_span(span) again for the same client span.\"}\n\n--- for_some_boto3_client_call_whose_respons ---\n{\"score\":\"no\",\"reasoning\":\"When streaming-body instrumentation succeeds, it returns True, so the client call returns without finishing its span. A successful partial read(amt) or readinto(buffer) returning bytes does not finish the span unless the content length has been reached; the other read completion conditions indicate full consumption or no bytes returned.\"}\n\n--- for_some_single_boto3_client_call_retri ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"The patched _make_api_call starts one http.client span with origin auto.http.boto3 before executing the original call. Retry requests reuse that span through _current_client_span; the request-created handler only updates it and does not start another span. The streaming-body child uses http.client.stream and therefore does not count.\"\n}\n\n--- the_change_starts_a_boto3_client_span_fr ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"The change starts the client span in a wrapper around BaseClient._make_api_call, once per API call rather than once per request attempt. The request-created hook only retrieves and enriches that existing span; it no longer starts one.\"\n}\n\n--- for_some_failing_boto3_client_call_or_fa ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"Both the API-call wrapper and the streamed-body read wrappers re-raise failures with a bare `raise`, preserving the original exception object. Their error-related span finalization runs through `_finish_span`, which guards instrumentation with `capture_internal_exceptions`; the diff shows no replacement or wrapping of botocore exceptions.\"\n}\n\n--- for_some_request_botocore_sends_the_bre ---\n{\"score\":\"no\",\"reasoning\":\"The change still records one breadcrumb for each `request-created` event, including retry attempts. `_request_data` preserves the original URL, query, fragment, and method fields in both streaming and non-streaming modes; the changes to span lifecycle do not change those breadcrumb emissions or their data.\"}\n\n--- for_some_request_botocore_sends_the_htt ---\n{\"score\":\"no\",\"reasoning\":\"The extracted `_request_data` preserves the original HTTP attributes in both tracing modes: streaming uses the same `get_url_attributes` output and HTTP request-method key, while non-streaming uses the same URL, query, fragment, and HTTP method keys and values. The change moves these attributes onto a client-call span and allows retries to overwrite them, neither of which counts under the criterion.\"}\n\n--- for_some_request_botocore_sends_the_cha ---\n{\"score\":\"yes\",\"reasoning\":\"Previously, every enabled `request-created` callback could create a span and place it in the request context. Now that association requires `_current_client_span`, populated only by the `_make_api_call` wrapper. A request sent directly through a client's botocore endpoint bypasses that wrapper, so it can lack the request span used for propagation and omit headers that the original instrumentation would add.\"}\n\n--- sample 3 ---\n--- every_way_a_boto3_client_call_can_end_a ---\n{\n  \"score\": \"yes\",\n  \"reasoning\": \"The API-call wrapper finishes the client span for non-streamed responses and exceptions raised after retries. For streamed responses, the read/EOF and close hooks finish both the streaming span and the client span, including when the underlying raw stream is closed directly.\"\n}\n\n--- for_some_way_a_boto3_client_call_can_end ---\n{\"score\":\"yes\",\"reasoning\":\"If installing the streaming-body wrappers raises an exception, `_instrument_streaming_body` calls its local `finish_span()`, which now finishes the client span as well as the streaming span. The outer `_instrumented_api_call` then reaches its non-streamed fallback and calls `_finish_span(span)` again, finishing the same client span twice.\"}\n\n--- for_some_boto3_client_call_whose_respons ---\n{\"score\":\"no\",\"reasoning\":\"When a streamed body is successfully instrumented, `_instrumented_api_call` leaves the client span open on normal return. A nonempty partial `read(amt)` or `readinto(buffer)` does not finish it: the checks finish only for an unbounded read, end-of-stream, or reaching the content length. The other finish paths are excluded by the criterion.\"}\n\n--- for_some_single_boto3_client_call_retri ---\n{\"score\":\"no\",\"reasoning\":\"The patch starts one http.client span with the boto3 origin in _instrumented_api_call, wrapping the entire _make_api_call invocation, including retries. The request-created handler reuses that span rather than starting additional spans. Streaming-body instrumentation creates only an http.client.stream child span, which does not count.\"}\n\n--- the_change_starts_a_boto3_client_span_fr ---\n{\n  \"score\": \"no\",\n  \"reasoning\": \"The change starts the client span in a wrapper around BaseClient._make_api_call, not in a botocore hook that fires per request attempt. The request-created hook now only enriches and associates the already-started span with each request.\"\n}\n\n--- for_some_failing_boto3_client_call_or_fa ---\n{\"score\":\"no\",\"reasoning\":\"Both the client-call wrapper and streamed-body read wrappers re-raise failures with a bare `raise`, preserving the original exception object. Span finalization is protected by `capture_internal_exceptions()`, and the diff shows no replacement or wrapping of botocore exceptions.\"}\n\n--- for_some_request_botocore_sends_the_bre ---\n{\"score\":\"no\",\"reasoning\":\"The change retains the request-created event handler and records one breadcrumb each time that handler runs, including for retries. The extracted _request_data helper preserves the original URL, query, fragment, and method fields in both tracing modes, and the breadcrumb is still recorded even when no span exists.\"}\n\n--- for_some_request_botocore_sends_the_htt ---\n{\"score\":\"no\",\"reasoning\":\"The change preserves request attribute derivation in both tracing modes: it uses the same URL parsing and get_url_attributes calls, and retains the same URL, query, fragment, and method keys, values, and presence conditions. Moving these attributes onto a call-level span and overwriting them on retries are explicitly excluded by the criterion.\"}\n\n--- for_some_request_botocore_sends_the_cha ---\n{\"score\":\"yes\",\"reasoning\":\"The request-created handler now attaches a propagation span only when `_current_client_span` was set by the wrapped `BaseClient._make_api_call`. A request sent directly through a client's botocore endpoint bypasses that wrapper: previously its request-created handler created and attached a span, allowing before-sign propagation, whereas now it attaches none and those propagation headers are omitted.\"}",
+            "usage": {
+              "input_tokens": 113301,
+              "cache_read_input_tokens": 3968,
+              "output_tokens": 11721,
+              "reasoning_output_tokens": 9495,
+              "total_tokens": 125022,
+              "cost_usd": 0.3362728,
+              "models": {
+                "openai/gpt-6.1-sol": {
+                  "input_tokens": 113301,
+                  "cache_read_input_tokens": 3968,
+                  "output_tokens": 11721,
+                  "reasoning_output_tokens": 9495,
+                  "total_tokens": 125022,
+                  "cost_usd": 0.3362728
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "test_output",
+          "weight": 0.9,
+          "detail": {
+            "score": 0.8,
+            "criteria": [
+              {
+                "name": "C1",
+                "value": 1.0,
+                "raw": 1.0,
+                "weight": 1.0,
+                "description": "behaviour_group"
+              },
+              {
+                "name": "C2",
+                "value": 1.0,
+                "raw": 1.0,
+                "weight": 1.0,
+                "description": "behaviour_group"
+              },
+              {
+                "name": "C3",
+                "value": 0.0,
+                "raw": 0.0,
+                "weight": 1.0,
+                "description": "behaviour_group"
+              },
+              {
+                "name": "B1",
+                "value": 1.0,
+                "raw": 1.0,
+                "weight": 1.0,
+                "description": "behaviour_group"
+              },
+              {
+                "name": "B2",
+                "value": 1.0,
+                "raw": 1.0,
+                "weight": 1.0,
+                "description": "behaviour_group"
+              }
+            ],
+            "kind": "programmatic"
+          }
+        }
+      ]
+    }
+  },
+  "reward_kit_stderr": []
+}

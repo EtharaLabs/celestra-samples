@@ -68,12 +68,10 @@ RUN pip install --no-cache-dir --no-deps --no-build-isolation --no-index -e /gra
  && rm -rf /root/.cache
 COPY graded/ /tests/graded/
 COPY judge/ /tests/judge/
-COPY judge-controls/ /tests/judge-controls/
 # The glob also carries a wrapper's moved original (.trinity-bundle-test.sh), because Harbor
 # runs a verifier built from tests/Dockerfile as bundled and never uploads tests/ into it.
-COPY *.sh run_graded.py score.py option_guard.py reward.toml test_output.py judge.toml combine.py /tests/
-# combine.py ships as 0644 (delivery allows 0755 only on *.sh); restore its exec bit in the image.
-RUN chmod 0755 /tests/*.sh /tests/combine.py \
+COPY *.sh run_graded.py score.py option_guard.py reward.toml test_output.py judge.toml /tests/
+RUN chmod 0755 /tests/*.sh \
  && mkdir -p /logs/verifier \
  && chown -R 10001:10001 /grading/repo /logs \
  && rm -rf /root/.cache

@@ -1,0 +1,536 @@
+--- a/Lib/fontTools/ttLib/tables/otConverters.py
++++ b/Lib/fontTools/ttLib/tables/otConverters.py
+@@ -1277,6 +1277,26 @@
+         writer.items[lengthIndex] = struct.pack(">L", length)
+ 
+ 
++class MortSubtableConverter(StructWithLength):
++    def read(self, reader, font, tableDict):
++        pos = reader.pos
++        (structLength,) = struct.unpack(">H", reader.data[pos : pos + 2])
++        # To decode classic ligature and contextual subtables, we need to know
++        # where the subtable ends; like for 'morx', the easiest way to pass
++        # this along is to decompile from a reader whose data is just the
++        # subtable.
++        data = reader.data[pos : pos + structLength]
++        assert len(data) == structLength
++        table = self.tableClass()
++        table.decompile(OTTableReader(data=data, tableTag=reader.tableTag), font)
++        reader.seek(pos + structLength)
++        return table
++
++
++def _signedShort(value):
++    return value - 0x10000 if value & 0x8000 else value
++
++
+ # https://developer.apple.com/fonts/TrueType-Reference-Manual/RM06/Chap6Tables.html#ExtendedStateHeader
+ # TODO: Untangle the implementation of the various lookup-specific formats.
+ class STXHeader(BaseConverter):
+@@ -1292,6 +1312,8 @@
+             self.perGlyphLookup = None
+ 
+     def read(self, reader, font, tableDict):
++        if reader.tableTag == "mort":
++            return self._readClassic(reader, font, tableDict)
+         table = AATStateTable()
+         pos = reader.pos
+         classTableReader = reader.getSubReader(0)
+@@ -1376,6 +1398,8 @@
+         return lookups
+ 
+     def write(self, writer, font, tableDict, value, repeatIndex=None):
++        if writer.tableTag == "mort":
++            return self._writeClassic(writer, font, value)
+         glyphClassWriter = OTTableWriter()
+         self.classLookup.write(
+             glyphClassWriter, font, tableDict, value.GlyphClasses, repeatIndex=None
+@@ -1486,6 +1510,429 @@
+         writer = OTTableWriter()
+         for glyphName in table.Ligatures:
+             writer.writeUShort(font.getGlyphID(glyphName))
++        return writer.getAllData()
++
++    # The classic state tables of the 'mort' table describe the very same
++    # finite-state machines as the extended state tables of 'morx', but they
++    # encode them differently: all offsets are 16 bits wide and counted from
++    # the start of the state table, the glyph classes and the cells of the
++    # state array take a single byte each, and the transitions of a contextual
++    # subtable point at per-glyph substitution windows instead of lookups.
++    # https://developer.apple.com/fonts/TrueType-Reference-Manual/RM06/Chap6mort.html
++
++    CLASSIC_HEADER_SIZE = 8  # glyph class count plus three offsets
++
++    # Class 1 of an AAT state table means "out of bounds"; we use it for the
++    # glyphs that a classic glyph class array covers without giving a class.
++    CLASSIC_OUT_OF_BOUNDS_CLASS = 1
++
++    def _classicExtraOffsets(self):
++        """Number of offsets after the generic classic state table header."""
++        if issubclass(self.tableClass, ContextualMorphAction):
++            return 1  # substitution table
++        elif issubclass(self.tableClass, LigatureMorphAction):
++            return 3  # ligature actions, ligature components, ligatures
++        elif issubclass(self.tableClass, InsertionMorphAction):
++            return 1  # inserted glyphs
++        return 0
++
++    def _readClassic(self, reader, font, tableDict):
++        table = AATStateTable()
++        pos = reader.pos
++        limit = len(reader.data) - pos  # end of the enclosing subtable
++        table.GlyphClassCount = reader.readUShort()
++        classTableOffset = reader.readUShort()
++        stateArrayOffset = reader.readUShort()
++        entryTableOffset = reader.readUShort()
++        assert table.GlyphClassCount > 0, "classic state table without glyph classes"
++        assert stateArrayOffset <= entryTableOffset, (
++            "classic state array at %d starts after entry table at %d"
++            % (stateArrayOffset, entryTableOffset)
++        )
++        extraOffsets = [reader.readUShort() for _ in range(self._classicExtraOffsets())]
++        table.GlyphClasses = self._readClassicGlyphClasses(
++            reader, font, pos + classTableOffset
++        )
++        actionReader, componentBase = None, 0
++        if issubclass(self.tableClass, LigatureMorphAction):
++            # Each ligature entry points at its own actions, so we do not need
++            # the offset of the action table for decoding.
++            _, componentOffset, ligatureOffset = extraOffsets
++            assert componentOffset <= ligatureOffset, (
++                "classic ligature components at %d start after ligatures at %d"
++                % (componentOffset, ligatureOffset)
++            )
++            componentBase = componentOffset // 2
++        elif issubclass(self.tableClass, InsertionMorphAction):
++            actionReader = reader.getSubReader(0)
++            actionReader.seek(pos + extraOffsets[0])
++        stateArrayReader = reader.getSubReader(0)
++        stateArrayReader.seek(pos + stateArrayOffset)
++        entryTableReader = reader.getSubReader(0)
++        entryTableReader.seek(pos + entryTableOffset)
++        numStates = (entryTableOffset - stateArrayOffset) // table.GlyphClassCount
++        for _ in range(numStates):
++            state = AATState()
++            table.States.append(state)
++            for glyphClass in range(table.GlyphClassCount):
++                entryIndex = stateArrayReader.readUInt8()
++                state.Transitions[glyphClass] = self._readClassicTransition(
++                    entryTableReader,
++                    entryIndex,
++                    font,
++                    reader,
++                    pos,
++                    stateArrayOffset,
++                    table.GlyphClassCount,
++                    actionReader,
++                    componentBase,
++                )
++        if issubclass(self.tableClass, ContextualMorphAction):
++            table.PerGlyphLookups = self._readClassicSubstitutions(
++                table, reader, font, pos, extraOffsets[0], limit
++            )
++        elif issubclass(self.tableClass, LigatureMorphAction):
++            table.LigComponents, table.MortLigatureRebase = (
++                self._readClassicLigComponents(
++                    reader, pos, componentOffset, ligatureOffset
++                )
++            )
++            table.Ligatures = self._readClassicLigatures(
++                table, reader, font, pos, ligatureOffset, limit
++            )
++        return table
++
++    def _readClassicGlyphClasses(self, reader, font, pos):
++        classReader = reader.getSubReader(0)
++        classReader.seek(pos)
++        firstGlyph = classReader.readUShort()
++        glyphCount = classReader.readUShort()
++        classes = classReader.readUInt8Array(glyphCount)
++        return {
++            font.getGlyphName(firstGlyph + i): glyphClass
++            for i, glyphClass in enumerate(classes)
++        }
++
++    def _readClassicTransition(
++        self,
++        entryTableReader,
++        entryIndex,
++        font,
++        reader,
++        pos,
++        stateArrayOffset,
++        glyphClassCount,
++        actionReader,
++        componentBase,
++    ):
++        transition = self.tableClass()
++        entryReader = entryTableReader.getSubReader(
++            entryTableReader.pos + entryIndex * transition.staticSize
++        )
++        if issubclass(self.tableClass, LigatureMorphAction):
++            # A classic ligature entry locates its actions with a byte offset
++            # from the start of the state table, whereas 'morx' uses an index
++            # into the action table. We let the action reader point at the
++            # actions and zero out the offset, so that the decoder of the
++            # 'morx' entry looks them up where we want it to.
++            entryData = entryReader.data[
++                entryReader.pos : entryReader.pos + transition.staticSize
++            ]
++            (actionOffset,) = struct.unpack(">H", entryData[4:6])
++            actionReader = reader.getSubReader(0)
++            actionReader.seek(pos + actionOffset)
++            entryReader = OTTableReader(
++                data=entryData[:4] + b"\0\0", tableTag=reader.tableTag
++            )
++        transition.decompile(entryReader, font, actionReader)
++        transition.NewState = (
++            transition.NewState - stateArrayOffset
++        ) // glyphClassCount
++        if issubclass(self.tableClass, ContextualMorphAction):
++            # Keep the raw offsets around; the substitution windows they point
++            # at become the per-glyph lookups of the decompiled state table.
++            transition._MarkOffset = _signedShort(transition.MarkIndex)
++            transition._CurrentOffset = _signedShort(transition.CurrentIndex)
++        elif issubclass(self.tableClass, LigatureMorphAction):
++            for action in transition.Actions:
++                action.GlyphIndexDelta -= componentBase
++        return transition
++
++    def _classicTransitions(self, table):
++        return [t for state in table.States for t in state.Transitions.values()]
++
++    def _readClassicSubstitutions(
++        self, table, reader, font, pos, substitutionOffset, limit
++    ):
++        transitions = self._classicTransitions(table)
++        offsets = sorted(
++            {
++                offset
++                for t in transitions
++                for offset in (t._MarkOffset, t._CurrentOffset)
++                if offset != 0
++            }
++        )
++        lookups = [
++            self._readClassicSubstitution(
++                reader, font, pos, offset, substitutionOffset, limit
++            )
++            for offset in offsets
++        ]
++        lookupIndex = {offset: i for i, offset in enumerate(offsets)}
++        for t in transitions:
++            t.MarkIndex = lookupIndex.get(t._MarkOffset, 0xFFFF)
++            t.CurrentIndex = lookupIndex.get(t._CurrentOffset, 0xFFFF)
++        return lookups
++
++    def _readClassicSubstitution(
++        self, reader, font, pos, offset, substitutionOffset, limit
++    ):
++        # Adding a glyph ID to the offset of a classic contextual entry gives
++        # the position of that glyph's replacement, counted in 16-bit words
++        # from the start of the state table. Glyphs whose word falls outside
++        # the substitution table, and glyphs whose replacement is zero, do not
++        # get substituted.
++        lookup = {}
++        wordReader = reader.getSubReader(0)
++        for glyphID in range(len(font.getGlyphOrder())):
++            wordOffset = 2 * (offset + glyphID)
++            if wordOffset < substitutionOffset or wordOffset + 2 > limit:
++                continue
++            wordReader.seek(pos + wordOffset)
++            replacement = wordReader.readUShort()
++            if replacement != 0:
++                lookup[font.getGlyphName(glyphID)] = font.getGlyphName(replacement)
++        return lookup
++
++    def _readClassicLigComponents(self, reader, pos, componentOffset, ligatureOffset):
++        length = ligatureOffset - componentOffset
++        assert length % 2 == 0, (
++            "classic ligature component table of odd length %d" % length
++        )
++        componentReader = reader.getSubReader(0)
++        componentReader.seek(pos + componentOffset)
++        components, rebased = [], set()
++        for i, value in enumerate(componentReader.readUShortArray(length // 2)):
++            assert value % 2 == 0, "odd classic ligature component %d" % value
++            if value >= ligatureOffset:
++                # The component carries the position of the ligature table,
++                # which 'morx' does not have in its component values.
++                value -= ligatureOffset
++                rebased.add(i)
++            components.append(value // 2)
++        return components, rebased
++
++    def _readClassicLigatures(self, table, reader, font, pos, ligatureOffset, limit):
++        # Classic ligature subtables do not store how many ligatures they have,
++        # so we read as many as the ligature actions could possibly reach.
++        numGlyphs = len(font.getGlyphOrder())
++        components = table.LigComponents
++        maxIndex = -1
++        for transition in self._classicTransitions(table):
++            if not transition.Actions:
++                continue
++            index = 0
++            for action in transition.Actions:
++                delta = action.GlyphIndexDelta
++                first = max(0, delta)
++                last = min(len(components) - 1, numGlyphs - 1 + delta)
++                index += max(components[first : last + 1], default=0)
++            maxIndex = max(maxIndex, index)
++        count = max(0, min(maxIndex + 1, (limit - ligatureOffset) // 2))
++        ligatureReader = reader.getSubReader(0)
++        ligatureReader.seek(pos + ligatureOffset)
++        return font.getGlyphNameMany(ligatureReader.readUShortArray(count))
++
++    def _writeClassic(self, writer, font, value):
++        glyphClassCount = self._classicStateSize(value)
++        glyphClassData = pad(self._compileClassicGlyphClasses(font, value), 2)
++        numExtraOffsets = self._classicExtraOffsets()
++        glyphClassTableOffset = self.CLASSIC_HEADER_SIZE + 2 * numExtraOffsets
++        stateArrayOffset = glyphClassTableOffset + len(glyphClassData)
++        stateArraySize = len(pad(b"\0" * (len(value.States) * glyphClassCount), 2))
++        entryTableOffset = stateArrayOffset + stateArraySize
++
++        def compileStates(actionIndex):
++            return self._compileClassicStates(
++                font, value, glyphClassCount, stateArrayOffset, actionIndex
++            )
++
++        if issubclass(self.tableClass, ContextualMorphAction):
++            # The entries hold offsets into the substitution table, which
++            # follows the entry table. Shifting all of them by the same amount
++            # keeps the entries distinct, so we can measure the entry table
++            # with a placeholder offset before laying out the real one.
++            entryTableSize = len(compileStates(self._classicWindows(font, value, 2))[1])
++            substitutionOffset = entryTableOffset + entryTableSize
++            stateArrayData, entryTableData = compileStates(
++                self._classicWindows(font, value, substitutionOffset)
++            )
++            extraOffsets = [substitutionOffset]
++            trailingData = self._compileClassicWindows(font, value)
++        elif issubclass(self.tableClass, LigatureMorphAction):
++            actionData, actionIndex = self.tableClass.compileActions(font, value.States)
++            entryTableSize = len(
++                compileStates({a: 4 + 4 * i for a, i in actionIndex.items()})[1]
++            )
++            ligActionOffset = entryTableOffset + entryTableSize
++            componentOffset = ligActionOffset + len(actionData)
++            ligatureOffset = componentOffset + 2 * len(value.LigComponents)
++            # In the classic encoding, adding a glyph ID to the delta of a
++            # ligature action gives a word offset from the start of the state
++            # table into the component table, not an index into it.
++            componentBase = componentOffset // 2
++            actions = [a for t in self._classicTransitions(value) for a in t.Actions]
++            for action in actions:
++                action.GlyphIndexDelta += componentBase
++            try:
++                actionData, actionIndex = self.tableClass.compileActions(
++                    font, value.States
++                )
++                stateArrayData, entryTableData = compileStates(
++                    {a: ligActionOffset + 4 * i for a, i in actionIndex.items()}
++                )
++            finally:
++                for action in actions:
++                    action.GlyphIndexDelta -= componentBase
++            assert len(entryTableData) == entryTableSize
++            assert componentOffset == ligActionOffset + len(actionData)
++            extraOffsets = [ligActionOffset, componentOffset, ligatureOffset]
++            trailingData = (
++                actionData
++                + self._compileClassicLigComponents(value, ligatureOffset)
++                + self._compileLigatures(value, font)
++            )
++        elif issubclass(self.tableClass, InsertionMorphAction):
++            actionData, actionIndex = self.tableClass.compileActions(font, value.States)
++            stateArrayData, entryTableData = compileStates(actionIndex)
++            extraOffsets = [entryTableOffset + len(entryTableData)]
++            trailingData = actionData
++        else:
++            stateArrayData, entryTableData = compileStates(None)
++            extraOffsets, trailingData = [], b""
++        assert len(stateArrayData) == stateArraySize
++        assert len(extraOffsets) == numExtraOffsets
++
++        writer.writeUShort(glyphClassCount)
++        writer.writeUShort(glyphClassTableOffset)
++        writer.writeUShort(stateArrayOffset)
++        writer.writeUShort(entryTableOffset)
++        for offset in extraOffsets:
++            writer.writeUShort(offset)
++        writer.writeData(glyphClassData)
++        writer.writeData(stateArrayData)
++        writer.writeData(entryTableData)
++        writer.writeData(trailingData)
++
++    def _glyphClassCount(self, table):
++        """One more than the largest class a glyph or a transition uses."""
++        maxClass = max(table.GlyphClasses.values(), default=0)
++        for state in table.States:
++            maxClass = max(maxClass, max(state.Transitions, default=0))
++        return maxClass + 1
++
++    def _classicStateSize(self, table):
++        """Number of cells that each state of a classic state array needs."""
++        if not table.States:
++            return self._glyphClassCount(table)
++        return max(max(state.Transitions, default=0) for state in table.States) + 1
++
++    def _compileClassicGlyphClasses(self, font, table):
++        glyphClasses = {
++            font.getGlyphID(glyph): glyphClass
++            for glyph, glyphClass in table.GlyphClasses.items()
++        }
++        writer = OTTableWriter()
++        if not glyphClasses:
++            writer.writeUShort(0)  # FirstGlyph
++            writer.writeUShort(0)  # GlyphCount
++            return writer.getAllData()
++        firstGlyph, lastGlyph = min(glyphClasses), max(glyphClasses)
++        writer.writeUShort(firstGlyph)
++        writer.writeUShort(lastGlyph - firstGlyph + 1)
++        for glyphID in range(firstGlyph, lastGlyph + 1):
++            writer.writeUInt8(
++                glyphClasses.get(glyphID, self.CLASSIC_OUT_OF_BOUNDS_CLASS)
++            )
++        return writer.getAllData()
++
++    def _compileClassicStates(
++        self, font, table, glyphClassCount, stateArrayOffset, actionIndex
++    ):
++        stateArrayWriter = OTTableWriter()
++        entries, entryIDs = [], {}
++        for state in table.States:
++            for glyphClass in range(glyphClassCount):
++                entryData = self._compileClassicTransition(
++                    font,
++                    state.Transitions[glyphClass],
++                    stateArrayOffset,
++                    glyphClassCount,
++                    actionIndex,
++                )
++                entryIndex = entryIDs.get(entryData)
++                if entryIndex is None:
++                    entryIndex = len(entries)
++                    entryIDs[entryData] = entryIndex
++                    entries.append(entryData)
++                assert entryIndex < 256, "too many entries for a classic state table"
++                stateArrayWriter.writeUInt8(entryIndex)
++        return pad(stateArrayWriter.getAllData(), 2), bytesjoin(entries)
++
++    def _compileClassicTransition(
++        self, font, transition, stateArrayOffset, glyphClassCount, actionIndex
++    ):
++        isContextual = isinstance(transition, ContextualMorphAction)
++        newState, markIndex, currentIndex = transition.NewState, None, None
++        # Classic transitions store the new state as a byte offset from the
++        # start of the state table, and contextual transitions store the
++        # offsets of their substitution windows instead of lookup indices.
++        transition.NewState = stateArrayOffset + newState * glyphClassCount
++        if isContextual:
++            markIndex, currentIndex = transition.MarkIndex, transition.CurrentIndex
++            transition.MarkIndex = actionIndex[markIndex]
++            transition.CurrentIndex = actionIndex[currentIndex]
++        entryWriter = OTTableWriter()
++        try:
++            transition.compile(
++                entryWriter,
++                font,
++                None if transition.actionHeaderSize == 0 else actionIndex,
++            )
++        finally:
++            transition.NewState = newState
++            if isContextual:
++                transition.MarkIndex = markIndex
++                transition.CurrentIndex = currentIndex
++        return entryWriter.getAllData()
++
++    def _classicWindows(self, font, table, substitutionOffset):
++        """Maps per-glyph lookup indices to the offsets of their windows."""
++        numGlyphs = len(font.getGlyphOrder())
++        windows = {0xFFFF: 0}  # no substitution
++        for i in range(len(table.PerGlyphLookups)):
++            windows[i] = (substitutionOffset // 2 + i * numGlyphs) & 0xFFFF
++        return windows
++
++    def _compileClassicWindows(self, font, table):
++        numGlyphs = len(font.getGlyphOrder())
++        writer = OTTableWriter()
++        for lookup in table.PerGlyphLookups:
++            replacements = [0] * numGlyphs
++            for glyph, replacement in lookup.items():
++                replacements[font.getGlyphID(glyph)] = font.getGlyphID(replacement)
++            writer.writeUShortArray(replacements)
++        return writer.getAllData()
++
++    def _compileClassicLigComponents(self, table, ligatureOffset):
++        rebased = getattr(table, "MortLigatureRebase", ())
++        writer = OTTableWriter()
++        for i, component in enumerate(table.LigComponents):
++            value = 2 * component
++            if i in rebased:
++                value += ligatureOffset
++            writer.writeUShort(value)
+         return writer.getAllData()
+ 
+     def xmlWrite(self, xmlWriter, font, value, name, attrs):
+@@ -1524,6 +1971,17 @@
+                 xmlWriter.newline()
+             xmlWriter.endtag("LigComponents")
+             xmlWriter.newline()
++        if hasattr(value, "MortLigatureRebase"):
++            # Which components of a classic 'mort' ligature subtable carry the
++            # position of the ligature table; this cannot be inferred from the
++            # normalized component values.
++            xmlWriter.begintag("MortLigatureRebase")
++            xmlWriter.newline()
++            for i in sorted(value.MortLigatureRebase):
++                xmlWriter.simpletag("Component", index=i)
++                xmlWriter.newline()
++            xmlWriter.endtag("MortLigatureRebase")
++            xmlWriter.newline()
+         self._xmlWriteLigatures(xmlWriter, font, value, name, attrs)
+         xmlWriter.endtag(name)
+         xmlWriter.newline()
+@@ -1556,9 +2014,15 @@
+                 table.LigComponents = self._xmlReadLigComponents(
+                     eltAttrs, eltContent, font
+                 )
++            elif eltName == "MortLigatureRebase":
++                table.MortLigatureRebase = {
++                    safeEval(a["index"])
++                    for n, a, _ in filter(istuple, eltContent)
++                    if n == "Component"
++                }
+             elif eltName == "Ligatures":
+                 table.Ligatures = self._xmlReadLigatures(eltAttrs, eltContent, font)
+-        table.GlyphClassCount = max(table.GlyphClasses.values()) + 1
++        table.GlyphClassCount = self._glyphClassCount(table)
+         return table
+ 
+     def _xmlReadState(self, attrs, content, font):
+@@ -2321,7 +2785,7 @@
+     "CIDGlyphMap": CIDGlyphMap,
+     "GlyphCIDMap": GlyphCIDMap,
+     "MortChain": StructWithLength,
+-    "MortSubtable": StructWithLength,
++    "MortSubtable": MortSubtableConverter,
+     "MorxChain": StructWithLength,
+     "MorxSubtable": MorxSubtableConverter,
+     # "Template" types
+--- a/Lib/fontTools/ttLib/tables/otTables.py
++++ b/Lib/fontTools/ttLib/tables/otTables.py
+@@ -2723,7 +2723,12 @@
+             9: ExtensionPos,
+         },
+         "mort": {
++            0: RearrangementMorph,
++            1: ContextualMorph,
++            2: LigatureMorph,
++            # 3: Reserved,
+             4: NoncontextualMorph,
++            5: InsertionMorph,
+         },
+         "morx": {
+             0: RearrangementMorph,

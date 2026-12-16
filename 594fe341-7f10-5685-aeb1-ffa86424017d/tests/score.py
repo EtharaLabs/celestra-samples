@@ -1,127 +1,243 @@
-"""Score the graded run with Reward Kit: the compiled criteria, then any judged items, combined so a
-judged item only ever lowers the reward.
+"""Score the graded run: reward = 0.9 x test score + 0.1 x judge score, as Reward Kit's weighted mean.
 
-run_graded.py has already written /logs/verifier/graded.json. The compiled criteria score first, and
-a compiled score of 0 is final: no judge call runs. With no judge credential in the environment
-(ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN, passed from the grader's host through [verifier.env])
-the judged items are not run and the reward is the compiled score. Otherwise Reward Kit grades
-tests/judge.toml in one call; a judge run that fails, such as an outage, also leaves the compiled
-score. The reward is compiled x (compiled weight + judged weight x judged) / (compiled weight + judged
-weight). A two-stage bundle (ADR 0212) makes no judge call here: it writes the compiled score and
-judge-request.json, and its tests/combine.py applies the judged score later. Every path
-leaves its reason in reward-details.json beside the reward file test.sh names as the argument.
+test.sh runs this as root once run_graded.py has written /logs/verifier/graded.json and
+/logs/verifier/submission.diff, stopped every process the submitted code started, and test.sh has
+handed both files to root. No submitted code runs here: Reward Kit runs tests/test_output.py over
+graded.json and sends the diff to the judge. Python runs without site (-I -S), and Reward Kit gets
+site-packages alone, so the .pth paths of the editable installs, which reach directories the graded
+tests could write, are never searched.
+
+- A refused run, a planted test-steering file or an empty package diff scores 0, with no judge call.
+- Otherwise Reward Kit scores tests/test_output.py alone for the test score, then test_output.py and
+  tests/judge.toml under tests/reward.toml for the reward. A test score of 0 does not stop the judge.
+- The judge reads a copy of the diff, submission.diff, from the folder Reward Kit runs in. A diff over
+  256 KiB is not judged: the judge's share is 0, never the test score alone, so padding a diff cannot
+  skip the judge. The largest reference diff is under 100 KiB.
+- A diff the judge cannot judge because of what it holds (the provider rejects it for its size or
+  content, or the judge cannot answer in the required form) is not judged either.
+- With no OPENAI_API_KEY, or when 3 attempts leave the judge failed or a question without a verdict
+  for any other reason, such as an outage, the reward is the test score alone and
+  judge-unavailable.json says why.
+- Scoring and every judge attempt share one time budget, inside the verifier's own limit.
+
+reward.json holds only the reward; reward-details.json holds the test score, the judge score, each
+question's votes and the reason.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
+import tomllib
 from pathlib import Path
 
 LOGS = Path("/logs/verifier")
 TESTS = Path("/tests")
-CONFIG = json.loads((TESTS / "graded" / "config.json").read_text())
-CREDENTIALS = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN")
-# A generous bound below the task.toml [verifier] timeout_sec (3600), leaving room for the rest of
-# grading; a Reward Kit call that outlasts it is treated as a failing run, so the reward fails closed.
-REWARD_TIMEOUT = 3300
+WORKSPACE = "/grading"
+ATTEMPTS = 3
+# Scoring and every judge attempt, with the waits between them, share this budget. The tightest tasks
+# allow 600 s past the graded tests' own time limit before the verifier's limit, so it stays below that.
+BUDGET = 480.0
+TESTS_ONLY_TIMEOUT = 120.0
+# judge.toml's files entry, relative to the folder Reward Kit runs in, and the largest diff judged. Reward
+# Kit itself sends up to 1 MiB; this lower limit keeps every judged diff well inside the judge's context.
+JUDGED_FILE = "submission.diff"
+JUDGE_FILE_LIMIT = 256 * 1024
+# Failures the diff itself can cause: the provider rejects it for its size or content, or the judge
+# cannot answer in the required form. These are not outages, so they do not pay the test score alone.
+CONTENT_CAUSED = re.compile(r"ContextWindowExceeded|context[_ ]length|maximum context|context window|"
+                            r"ContentPolicyViolation|content[_ ]policy|invalid_prompt|usage polic|"
+                            r"Could not parse JSON from judge response|expected dict with 'score'", re.IGNORECASE)
+# The reward table without the judge: the test score, and the reward when the judge cannot count.
+TESTS_ONLY = """[[reward]]
+name = "reward"
+aggregation = "weighted-mean"
+weights = { test_output = 1.0 }
+
+[scoring.test_output]
+aggregation = "weighted-mean"
+"""
+RUN_REWARD_KIT = ("import sys, sysconfig; "
+                  "sys.path += sorted({sysconfig.get_path('purelib'), sysconfig.get_path('platlib')}); "
+                  "from rewardkit.__main__ import main; main()")
 
 
-def reward_kit(name: str, files: tuple[str, ...], env: dict[str, str]) -> tuple[float | None, object, str]:
-    # Reward Kit imports every .py file and reads every .toml file it scans, and treats a child
-    # directory as a group, so it reads a fresh directory holding only these files and writes elsewhere.
-    scan, out = Path("/tmp") / name, Path("/tmp") / f"{name}-out"
-    for directory in (scan, out):
-        shutil.rmtree(directory, ignore_errors=True)
-        directory.mkdir(parents=True)
-    for file in files:
-        shutil.copyfile(TESTS / file, scan / file)
+def scrub(text: str) -> str:
+    """The text with the judge's key blanked out, before it is stored anywhere."""
+    key = os.environ.get("OPENAI_API_KEY")
+    return text.replace(key, "***") if key else text
+
+
+def failure(returncode: int, stderr: str) -> str:
+    """Reward Kit's exit status and first error line: the root cause, even inside an exception group."""
+    for line in stderr.splitlines():
+        line = line.strip(" |")
+        if re.match(r"[\w.]+(Error|Exception|Timeout)\b[^:]*: ", line):
+            return scrub(f"exit {returncode}: {line[:500]}")
+    return scrub(f"exit {returncode}: {stderr[-500:]}")
+
+
+def reward_kit(files: dict[str, str], timeout: float,
+               diff: bytes | None = None) -> tuple[float | None, dict | None, str, str]:
+    """Reward Kit's reward, details, failure and stderr tail for a fresh folder of these files (path: text).
+
+    The diff, when given, is written beside them as JUDGED_FILE, and Reward Kit runs from that folder.
+    """
+    # Reward Kit imports every .py file and reads every .toml file in the folder it scans, and treats
+    # a child folder holding either as a group, so each run reads a fresh folder and writes elsewhere.
+    scan, out = Path(tempfile.mkdtemp(prefix="rewardkit-in-")), Path(tempfile.mkdtemp(prefix="rewardkit-out-"))
     try:
-        done = subprocess.run(["rewardkit", str(scan), "--workspace", "/grading", "--output", str(out / "reward.json")],
-                              env=env, capture_output=True, text=True, check=False, timeout=REWARD_TIMEOUT)
-    except subprocess.TimeoutExpired as timeout:
-        # A run that outlasts the bound scores nothing, exactly as a failing rewardkit does: no reward.
-        return None, None, f"timeout after {timeout.timeout}s"
-    error = f"exit {done.returncode}: {done.stderr[-2000:]}"
+        for name, text in files.items():
+            (scan / name).parent.mkdir(parents=True, exist_ok=True)
+            (scan / name).write_text(text)
+        if diff is not None:
+            (scan / JUDGED_FILE).write_bytes(diff)
+        if timeout <= 0:
+            return None, None, "no time left in the scoring budget", ""
+        try:
+            done = subprocess.run([sys.executable, "-I", "-S", "-c", RUN_REWARD_KIT, str(scan), "--workspace",
+                                   WORKSPACE, "--output", str(out / "reward.json")],
+                                  cwd=scan, capture_output=True, text=True, check=False, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return None, None, f"Reward Kit ran past {timeout:.0f} s", ""
+        error, stderr = failure(done.returncode, done.stderr), scrub(done.stderr[-3000:])
+        try:
+            reward = float(json.loads((out / "reward.json").read_text())["reward"])
+            details = json.loads((out / "reward-details.json").read_text())
+        except (OSError, ValueError, KeyError, TypeError):
+            return None, None, error, stderr
+        return (reward, details, error, stderr) if done.returncode == 0 else (None, details, error, stderr)
+    finally:
+        shutil.rmtree(scan, ignore_errors=True)
+        shutil.rmtree(out, ignore_errors=True)
+
+
+def component(details: dict, name: str) -> dict | None:
+    return next((c for c in details["reward"]["components"] if c["name"] == name), None)
+
+
+def judge_problem(details: dict | None, questions: int) -> str | None:
+    """Why a judged run cannot be paid, or None when every question has a verdict."""
+    judge = component(details, "judge") if details else None
+    if judge is None:
+        return "Reward Kit reported no judge score"
+    rows = judge["detail"].get("criteria") or []
+    if len(rows) != questions:
+        return f"{len(rows)} of {questions} questions came back"
+    failed = [f"{row.get('id') or row['name']} ({str(row['error'])[:200]})" for row in rows if row.get("error") is not None]
+    return "no verdict for " + "; ".join(failed) if failed else None
+
+
+def votes(details: dict) -> dict[str, dict[str, object]]:
+    """Each question's paid value and its votes, by question id."""
+    rows = component(details, "judge")["detail"]["criteria"]  # type: ignore[index]
+    return {str(row.get("id") or row["name"]): {"value": row["value"], "votes": row.get("samples"),
+                                                "agreement": row.get("agreement")} for row in rows}
+
+
+def not_judged(tests: float, fallback: dict[str, object], reward_toml: str, reason: str) -> tuple[float, dict[str, object]]:
+    """The reward when this diff cannot be judged: the judge's share is 0, never the test score alone."""
+    weights = tomllib.loads(reward_toml)["reward"][0]["weights"]
+    reward = round(weights["test_output"] * tests / (weights["test_output"] + weights["judge"]), 4)
+    return reward, {**fallback, "judge_score": 0.0, "judge": {"status": "not judged", "reason": reason}}
+
+
+def judged(tests: float, fallback: dict[str, object], test_output: str, reward_toml: str, diff: bytes,
+           deadline: float) -> tuple[float, dict[str, object]]:
+    """Up to ATTEMPTS judged Reward Kit runs within the budget; the test score alone if none counts."""
+    judge_toml = (TESTS / "judge.toml").read_text()
+    questions = len(tomllib.loads(judge_toml)["criterion"])
+    files = {"test_output.py": test_output, "reward.toml": reward_toml,
+             "judge.toml": judge_toml, "judge/prompt.md": (TESTS / "judge" / "prompt.md").read_text()}
+    attempts: list[str] = []
+    logs: list[str] = []
+    for attempt in range(1, ATTEMPTS + 1):
+        left = deadline - time.monotonic()
+        if left < 30:
+            attempts.append(f"attempt {attempt}: not started, the {BUDGET:.0f} s scoring budget ran out")
+            break
+        reward, details, error, stderr = reward_kit(files, left, diff)
+        problem = judge_problem(details, questions) if reward is not None else error
+        if problem is None:
+            judge = component(details, "judge")["detail"]["score"]  # type: ignore[index]
+            return reward, {"test_score": tests, "judge_score": judge,  # type: ignore[return-value]
+                            "judge": {"status": "scored", "attempts": attempts + [f"attempt {attempt}: scored"],
+                                      "questions": votes(details)}, "reward_kit": details, "reward_kit_stderr": logs}
+        attempts.append(f"attempt {attempt}: {problem}")
+        logs.append(stderr)
+        if attempt < ATTEMPTS:
+            time.sleep(min(20 * attempt, max(deadline - time.monotonic() - 30, 0)))
+    caused = [text for text in attempts + logs if CONTENT_CAUSED.search(text or "")]
+    if caused:
+        found = CONTENT_CAUSED.search(caused[0]).group(0)
+        return not_judged(tests, {**fallback, "reward_kit_stderr": logs}, reward_toml, scrub(
+            f"the judge could not judge this diff ({found}); the judge's share is 0"))
+    return tests, {**fallback, "reward_kit_stderr": logs, "judge": {"status": "unavailable", "attempts": attempts, "reason":
+                                         f"the judge did not answer every question in {ATTEMPTS} attempts "
+                                         f"within the {BUDGET:.0f} s scoring budget; the reward is the test score"}}
+
+
+def score() -> tuple[float, dict[str, object]]:
+    deadline = time.monotonic() + BUDGET
+    graded = json.loads((LOGS / "graded.json").read_text())
+    diff_path = LOGS / "submission.diff"
+    diff = diff_path.read_bytes() if diff_path.is_file() else b""
+    if graded.get("refused"):
+        return 0.0, {"reason": f"the run was refused: {graded['refused']}", "judge": {"status": "not run"}}
+    if graded.get("steering"):
+        return 0.0, {"reason": "the submission planted test-steering files: " + ", ".join(graded["steering"]),
+                     "judge": {"status": "not run"}}
+    if not diff.strip():
+        return 0.0, {"reason": "the submission does not change the graded package (empty diff)",
+                     "judge": {"status": "not run"}}
+
+    test_output = (TESTS / "test_output.py").read_text()
+    tests, tests_details, error, stderr = reward_kit({"test_output.py": test_output, "reward.toml": TESTS_ONLY},
+                                                    min(TESTS_ONLY_TIMEOUT, deadline - time.monotonic()))
+    if tests is None:
+        return 0.0, {"reason": "the tests did not score: " + error, "judge": {"status": "not run"},
+                     "reward_kit": tests_details, "reward_kit_stderr": [stderr]}
+    fallback = {"test_score": tests, "judge_score": None, "reward_kit": tests_details}
+    if not os.environ.get("OPENAI_API_KEY"):
+        return tests, {**fallback, "judge": {"status": "unavailable", "reason": "no OPENAI_API_KEY in the verifier; "
+                                                                    "the reward is the test score"}}
+    reward_toml = (TESTS / "reward.toml").read_text()
+    if len(diff) > JUDGE_FILE_LIMIT:
+        return not_judged(tests, fallback, reward_toml, f"the package diff is {len(diff)} bytes, over the "
+                                                         f"{JUDGE_FILE_LIMIT} bytes judged, so the judge's share is 0")
     try:
-        reward = float(json.loads((out / "reward.json").read_text())["reward"])
-        details = json.loads((out / "reward-details.json").read_text())
-    except (OSError, ValueError, KeyError, TypeError):
-        return None, None, error
-    return (reward, details, error) if done.returncode == 0 else (None, details, error)
+        return judged(tests, fallback, test_output, reward_toml, diff, deadline)
+    except Exception as error:  # a failed judge step pays the test score, as an outage does,
+        message = f"{type(error).__name__}: {error}"  # unless the diff itself caused it
+        if CONTENT_CAUSED.search(message):
+            return not_judged(tests, fallback, reward_toml, scrub(
+                f"the judge could not judge this diff ({message}); the judge's share is 0"))
+        return tests, {**fallback, "judge": {"status": "unavailable", "reason": scrub(
+            f"the judge step failed: {type(error).__name__}: {error}; the reward is the test score")}}
 
 
-def criterion_scores(details: object) -> dict[str, float]:
-    """Every compiled criterion's value from Reward Kit's details, by criterion name."""
-    found: dict[str, float] = {}
-    pending = [details]
-    while pending:
-        node = pending.pop()
-        if isinstance(node, dict):
-            if isinstance(node.get("criteria"), list):
-                found.update({str(c["name"]): float(c["value"]) for c in node["criteria"] if isinstance(c, dict)})
-            pending.extend(node.values())
-        elif isinstance(node, list):
-            pending.extend(node)
-    return found
-
-
-def write_request(stage: dict[str, object], compiled: dict[str, float]) -> None:
-    """ADR 0212 stage 1: the trinity.judge-request/v1 record stage 2 reads, among the verifier artifacts."""
-    request = {
-        "schemaVersion": "trinity.judge-request/v1",
-        **{key: stage[key] for key in ("provider", "model", "temperature", "seed", "trials", "passLabel")},
-        "prompt": (TESTS / "judge" / "prompt.md").read_text(),
-        "items": stage["items"],
-        "output": (LOGS / "submission.diff").read_text(),
-        "compiled": compiled,
-    }
-    (LOGS / "judge-request.json").write_text(json.dumps(request, sort_keys=True, ensure_ascii=False))
-
-
-def combine() -> tuple[float, dict[str, object]]:
-    env = dict(os.environ)
-    for key in CREDENTIALS:
-        if not env.get(key):
-            env.pop(key, None)
-    compiled, details, error = reward_kit("compiled", ("test_output.py", "reward.toml"), env)
-    detail: dict[str, object] = {"compiled": {"score": compiled, "details": details}}
-    judged = CONFIG.get("judged")
-    if compiled is None:
-        return 0.0, {**detail, "reason": "the compiled criteria did not score: " + error}
-    if not judged:
-        return compiled, detail
-    if judged.get("two_stage"):
-        write_request(judged["two_stage"], criterion_scores(details))
-        return compiled, {**detail, "judged": {"status": "pending", "reason": "two-stage judging: the verifier writes "
-                                               "the compiled score and judge-request.json; stages 2 and 3 run outside it"}}
-    if not compiled:
-        return 0.0, {**detail, "judged": {"status": "skipped", "reason": "the compiled score is 0, so no judge call runs"}}
-    if not any(env.get(key) for key in CREDENTIALS):
-        return compiled, {**detail, "judged": {"status": "not run", "reason": "no judge credential "
-                                               "(ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN) is set; the reward is the compiled score"}}
-    score, details, error = reward_kit("judged", ("judge.toml",), env)
-    if score is None:
-        return compiled, {**detail, "judged": {"status": "failed", "details": details,
-                                               "reason": "the judge run did not score; the reward is the compiled score: " + error}}
-    status: dict[str, object] = {"status": "run", "score": score, "details": details}
-    weights = judged["compiled_weight"], judged["judged_weight"]
-    reward = round(compiled * (weights[0] + weights[1] * score) / (weights[0] + weights[1]), 4)
-    return reward, {**detail, "judged": status,
-                    "formula": f"compiled x ({weights[0]} + {weights[1]} x judged) / {weights[0] + weights[1]}"}
+def write(path: Path, data: dict[str, object]) -> None:
+    path.unlink(missing_ok=True)  # never write through whatever stands at the path
+    path.write_text(json.dumps(data, indent=2))
 
 
 def main() -> None:
     target = Path(sys.argv[1])
     try:
-        reward, detail = combine()
-    except Exception as error:  # any scoring failure must still leave a reward and its reason
+        reward, detail = score()
+    except Exception as error:  # a failure before the tests score must still leave a reward and its reason
         reward, detail = 0.0, {"reason": f"scoring failed: {type(error).__name__}: {error}"}
-    target.write_text(json.dumps({"reward": reward}, indent=2))
-    (target.parent / "reward-details.json").write_text(json.dumps({"reward": reward, **detail}, indent=2))
+    judge = detail.get("judge")
+    if isinstance(judge, dict) and judge.get("status") in ("unavailable", "not judged"):
+        write(target.parent / "judge-unavailable.json", {"reward": reward, **judge})
+    write(target, {"reward": reward})
+    write(target.parent / "reward-details.json", {"reward": reward, **detail})
 
 
 # A script run has no module spec; an import (as Reward Kit scans do) does, so it runs nothing.

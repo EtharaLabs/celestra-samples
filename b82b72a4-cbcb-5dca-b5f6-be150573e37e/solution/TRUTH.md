@@ -1,678 +1,167 @@
-<!-- FORGE-CANARY-BEGIN -->
-<!-- FORGE-CANARY-SLOT-1: 6793d720b9f1ab40f3aa0fd778b1dfc992d2b7050f2f2cbf00256810e6ad8f9a -->
-<!-- FORGE-CANARY-SLOT-2: 8c2fb28481d1462d128b4a9721e3c9ba35c68f3ea61997d7344137e85d4f8f11 -->
-<!-- FORGE-CANARY-SLOT-3: dfe4b3ee6a5441256e01e71da565160718691c00dc0a1e1bfaf51dc6678dff0f -->
-<!-- FORGE-CANARY-SLOT-4: 6c75f5bd6fdc8986caca3574c6f2c79f4e119ad78e757fc061247dbed8b6379b -->
-<!-- FORGE-CANARY-END -->
+# boto3 client spans follow botocore's requests instead of the client call
 
-<!-- GENERATED SECTION. DO NOT HAND-EDIT. -->
+Private solvability defense for `celestra/b82b72a4-cbcb-5dca-b5f6-be150573e37e`. The task
+ships getsentry/sentry-python at base commit `500f10e79e783754b0dae92119139d2db212602e`
+under `/app/sentry-python`, installed editable with boto3 and botocore 1.43.105, no
+network access. A solver using only `instruction.md` and the workspace can reach the fix
+from the clues below.
 
-# Ground truth: celestra/b82b72a4-cbcb-5dca-b5f6-be150573e37e
+## Solver Clues & Derivation
 
-Repository getsentry/sentry-python at base commit 500f10e79e783754b0dae92119139d2db212602e.
+The instruction names the one tree to edit and tells the solver that only changes under
+it survive:
 
-## Golden path
+> Fix this in the library source under `/app/sentry-python/sentry_sdk`, keeping every other behaviour of the SDK unchanged. Only your changes under `/app/sentry-python/sentry_sdk` are kept; changes elsewhere in the repository, including to its configuration, are discarded.
 
-- S1: Start one client span per client method call that covers every retry attempt, so each request botocore creates for the call carries that span and names it in its sentry-trace header, and finish it once with an error status when the retries are exhausted. Establishes: one client span per call across retries
-  - checker: tests/integrations/boto3/test_client.py::test_retries_exhausted_has_one_failed_client_span[False]
-  - checker: tests/integrations/boto3/test_client.py::test_retries_exhausted_has_one_failed_client_span[True]
-  - checker: tests/integrations/boto3/test_client.py::test_retry_attempts_share_one_client_span[False]
-  - checker: tests/integrations/boto3/test_client.py::test_retry_attempts_share_one_client_span[True]
-  - checker: tests/integrations/boto3/test_forge_lifecycle.py::test_propagation_header_names_the_recorded_client_span[False]
-  - checker: tests/integrations/boto3/test_forge_lifecycle.py::test_propagation_header_names_the_recorded_client_span[True]
-- S2: Open the client span before botocore builds the parameters, and when the call raises, finish the span with an error status and re-raise botocore's own exception object. Establishes: a call that fails before any request exists is traced and its exception is unchanged
-  - checker: tests/integrations/boto3/test_client.py::test_client_call_exception_is_unchanged_and_finishes_span[False-before-parameter-build]
-  - checker: tests/integrations/boto3/test_client.py::test_client_call_exception_is_unchanged_and_finishes_span[True-before-parameter-build]
-- S3: Keep the client span open after a call returns a response holding a StreamingBody, whichever field holds it, active only while the call runs, and finish it after the http.client.stream child once the body is read to the end through read(), readinto(), or readlines(), read to its content length, closed, or left as a context manager, never after a partial read. Establishes: streamed responses are traced for their whole lifetime with the caller's span restored
-  - checker: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[False-close]
-  - checker: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[False-context]
-  - checker: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[False-read]
-  - checker: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[False-read_exact]
-  - checker: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[True-close]
-  - checker: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[True-context]
-  - checker: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[True-read]
-  - checker: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[True-read_exact]
-  - checker: tests/integrations/boto3/test_forge_lifecycle.py::test_partial_read_keeps_client_span_open[False]
-  - checker: tests/integrations/boto3/test_forge_lifecycle.py::test_partial_read_keeps_client_span_open[True]
-  - checker: tests/integrations/boto3/test_forge_lifecycle.py::test_readinto_to_the_end_consumes_the_body[False]
-  - checker: tests/integrations/boto3/test_forge_lifecycle.py::test_readinto_to_the_end_consumes_the_body[True]
-  - checker: tests/integrations/boto3/test_forge_lifecycle.py::test_readlines_consumes_the_body[False]
-  - checker: tests/integrations/boto3/test_forge_lifecycle.py::test_readlines_consumes_the_body[True]
-  - checker: tests/integrations/boto3/test_forge_lifecycle.py::test_streaming_payload_keeps_client_span_open[False]
-  - checker: tests/integrations/boto3/test_forge_lifecycle.py::test_streaming_payload_keeps_client_span_open[True]
-  - checker: tests/integrations/boto3/test_s3.py::test_streaming[True-False]
-  - checker: tests/integrations/boto3/test_s3.py::test_streaming[True-True]
-  - checker: tests/integrations/boto3/test_s3.py::test_streaming_close[True]
-- S4: When reading a StreamingBody raises, finish the stream span and the client span once with an error status and re-raise the read's own exception. Establishes: a failed body read finishes both spans
-  - checker: tests/integrations/boto3/test_client.py::test_streaming_body_read_failure_finishes_stream_span[False]
-  - checker: tests/integrations/boto3/test_client.py::test_streaming_body_read_failure_finishes_stream_span[True]
-- S5: Keep every other boto3 and stdlib integration behaviour unchanged: per-request breadcrumbs, URL and query data, trace propagation and signing, and the stdlib HTTP spans. Establishes: no regression in the existing behaviour
-  - checker: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_adds_missing_unsigned_propagation_headers[False]
-  - checker: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_adds_missing_unsigned_propagation_headers[True]
-  - checker: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_appends_baggage_but_preserves_sentry_trace[False]
-  - checker: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_appends_baggage_but_preserves_sentry_trace[True]
-  - checker: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_preserves_query_signed_baggage[False]
-  - checker: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_preserves_query_signed_baggage[True]
-  - checker: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_preserves_signed_propagation_headers[False]
-  - checker: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_preserves_signed_propagation_headers[True]
-  - checker: tests/integrations/boto3/test_client.py::test_client_call_exception_is_unchanged_and_finishes_span[False-before-send]
-  - checker: tests/integrations/boto3/test_client.py::test_client_call_exception_is_unchanged_and_finishes_span[True-before-send]
-  - checker: tests/integrations/boto3/test_forge_lifecycle.py::test_each_retry_attempt_records_a_breadcrumb[False]
-  - checker: tests/integrations/boto3/test_forge_lifecycle.py::test_each_retry_attempt_records_a_breadcrumb[True]
-  - checker: tests/integrations/boto3/test_s3.py::test_basic[False]
-  - checker: tests/integrations/boto3/test_s3.py::test_basic[True]
-  - checker: tests/integrations/boto3/test_s3.py::test_breadcrumb
-  - checker: tests/integrations/boto3/test_s3.py::test_breadcrumb_span_streaming[False]
-  - checker: tests/integrations/boto3/test_s3.py::test_breadcrumb_span_streaming[True]
-  - checker: tests/integrations/boto3/test_s3.py::test_omit_url_data_if_parsing_fails[False]
-  - checker: tests/integrations/boto3/test_s3.py::test_omit_url_data_if_parsing_fails[True]
-  - checker: tests/integrations/boto3/test_s3.py::test_span_origin[False]
-  - checker: tests/integrations/boto3/test_s3.py::test_span_origin[True]
-  - checker: tests/integrations/boto3/test_s3.py::test_streaming[False-False]
-  - checker: tests/integrations/boto3/test_s3.py::test_streaming[False-True]
-  - checker: tests/integrations/boto3/test_s3.py::test_streaming_close[False]
-  - checker: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_allowlist]
-  - checker: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_allowlist_sensitive_term]
-  - checker: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_denylist_custom_terms]
-  - checker: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_denylist_default]
-  - checker: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_off]
-  - checker: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_wins_over_send_default_pii]
-  - checker: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[defaults]
-  - checker: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[send_default_pii_false]
-  - checker: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[send_default_pii_true]
-  - checker: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_allowlist]
-  - checker: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_allowlist_sensitive_term]
-  - checker: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_denylist_custom_terms]
-  - checker: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_denylist_default]
-  - checker: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_off]
-  - checker: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_wins_over_send_default_pii]
-  - checker: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[defaults]
-  - checker: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[send_default_pii_false]
-  - checker: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[send_default_pii_true]
-  - checker: tests/integrations/boto3/test_trace_propagation.py::test_botocore_merges_propagation_before_sigv4_signing[False]
-  - checker: tests/integrations/boto3/test_trace_propagation.py::test_botocore_merges_propagation_before_sigv4_signing[True]
-  - checker: tests/integrations/boto3/test_trace_propagation.py::test_botocore_without_boto3_integration_preserves_signed_baggage[False]
-  - checker: tests/integrations/boto3/test_trace_propagation.py::test_botocore_without_boto3_integration_preserves_signed_baggage[True]
-  - checker: tests/integrations/boto3/test_trace_propagation.py::test_presigned_urls_do_not_require_sentry_headers
-  - checker: tests/integrations/stdlib/test_httplib.py::test_chunked_response_span_covers_body_read[False]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_chunked_response_span_covers_body_read[True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_capture
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error[200-None]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error[301-None]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error[403-warning]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error[405-warning]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error[500-error]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[False-200-None]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[False-301-None]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[False-403-warning]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[False-405-warning]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[False-500-error]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[True-200-None]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[True-301-None]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[True-403-warning]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[True-405-warning]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[True-500-error]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_hint
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_hint_span_streaming[False]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_hint_span_streaming[True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_span_streaming[False]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_span_streaming[True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_url_query_data_collection_span_streaming[data_collection_denylist_default]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_url_query_data_collection_span_streaming[data_collection_off]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_url_query_data_collection_span_streaming[defaults]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_crumb_url_query_data_collection_span_streaming[send_default_pii_true]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_empty_realurl[False]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_empty_realurl[True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_http_timeout[False]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_http_timeout[True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_httplib_misuse
-  - checker: tests/integrations/stdlib/test_httplib.py::test_no_request_source_if_duration_too_short[False]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_no_request_source_if_duration_too_short[True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-None-example.com-/-False]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets0-example.com-/-False]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets2-example.com-/-True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets3-example.com-/-True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets4-example.com--False]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets5-example.com--True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets6-example.net--False]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets7-good.example.net--True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets8-good.example.net-/some/thing-True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-None-example.com-/-False]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets0-example.com-/-False]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets2-example.com-/-True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets3-example.com-/-True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets4-example.com--False]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets5-example.com--True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets6-example.net--False]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets7-good.example.net--True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets8-good.example.net-/some/thing-True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_outgoing_trace_headers[False]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_outgoing_trace_headers[True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_outgoing_trace_headers_head_sdk[False]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_outgoing_trace_headers_head_sdk[True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_outgoing_trace_headers_span_streaming_no_current_span
-  - checker: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[False-False-8080]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[False-False-None]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[False-True-8080]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[False-True-None]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[True-False-8080]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[True-False-None]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[True-True-8080]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[True-True-None]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_request_source[False]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_request_source[True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_request_source_disabled[False]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_request_source_disabled[True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_request_source_enabled[False-None]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_request_source_enabled[False-True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_request_source_enabled[True-None]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_request_source_enabled[True-True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_request_source_if_duration_over_threshold[False]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_request_source_if_duration_over_threshold[True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_request_source_with_module_in_search_path[False]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_request_source_with_module_in_search_path[True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_span_origin[False]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_span_origin[True]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_url_full_reassembly_span_streaming[data_collection_allowlist]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_url_full_reassembly_span_streaming[data_collection_denylist_default]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_url_full_reassembly_span_streaming[send_default_pii_true]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[data_collection_allowlist]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[data_collection_allowlist_sensitive_term]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[data_collection_denylist_custom_terms]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[data_collection_denylist_default]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[data_collection_off]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[data_collection_wins_over_send_default_pii]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[defaults]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[send_default_pii_false]
-  - checker: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[send_default_pii_true]
+It also states the defect precisely, which points the solver at where the span is born
+today, the boto3 integration's `request-created` handler:
 
-## Rejected routes
+> With the boto3 integration enabled, the span the SDK records for an AWS client call (named `aws.<service>.<Operation>`, for example `aws.s3.GetObject`, with op `http.client`) starts when botocore creates an HTTP request and ends when botocore reports the result. That does not match one client call.
 
-- return-finish: Finish the client span when the call returns, so a streamed body is read after the span it belongs to has ended.
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_body_read_failure_finishes_stream_span[False]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_body_read_failure_finishes_stream_span[True]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[False-close]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[False-context]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[False-read]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[False-read_exact]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[True-close]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[True-context]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[True-read]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[True-read_exact]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_partial_read_keeps_client_span_open[False]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_partial_read_keeps_client_span_open[True]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_readinto_to_the_end_consumes_the_body[False]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_readinto_to_the_end_consumes_the_body[True]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_readlines_consumes_the_body[False]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_readlines_consumes_the_body[True]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_streaming_payload_keeps_client_span_open[False]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_streaming_payload_keeps_client_span_open[True]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_streaming[True-False]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_streaming[True-True]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_streaming_close[True]
-- wrapped-exception: Re-raise a failing call's error wrapped in a new exception instead of botocore's own exception object.
-  - rejected by: tests/integrations/boto3/test_client.py::test_client_call_exception_is_unchanged_and_finishes_span[False-before-parameter-build]
-  - rejected by: tests/integrations/boto3/test_client.py::test_client_call_exception_is_unchanged_and_finishes_span[False-before-send]
-  - rejected by: tests/integrations/boto3/test_client.py::test_client_call_exception_is_unchanged_and_finishes_span[True-before-parameter-build]
-  - rejected by: tests/integrations/boto3/test_client.py::test_client_call_exception_is_unchanged_and_finishes_span[True-before-send]
-  - rejected by: tests/integrations/boto3/test_client.py::test_retries_exhausted_has_one_failed_client_span[False]
-  - rejected by: tests/integrations/boto3/test_client.py::test_retries_exhausted_has_one_failed_client_span[True]
-- per-attempt: Start the client span from the request-created hook, which botocore fires once per request attempt.
-  - rejected by: tests/integrations/boto3/test_client.py::test_retries_exhausted_has_one_failed_client_span[False]
-  - rejected by: tests/integrations/boto3/test_client.py::test_retries_exhausted_has_one_failed_client_span[True]
-  - rejected by: tests/integrations/boto3/test_client.py::test_retry_attempts_share_one_client_span[False]
-  - rejected by: tests/integrations/boto3/test_client.py::test_retry_attempts_share_one_client_span[True]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[False-close]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[False-context]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[False-read]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[False-read_exact]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[True-close]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[True-context]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[True-read]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[True-read_exact]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_partial_read_keeps_client_span_open[False]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_partial_read_keeps_client_span_open[True]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_readinto_to_the_end_consumes_the_body[False]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_readinto_to_the_end_consumes_the_body[True]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_readlines_consumes_the_body[False]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_readlines_consumes_the_body[True]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_streaming_payload_keeps_client_span_open[False]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_streaming_payload_keeps_client_span_open[True]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_omit_url_data_if_parsing_fails[False]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_omit_url_data_if_parsing_fails[True]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_streaming[False-False]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_streaming[False-True]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_streaming[True-False]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_streaming[True-True]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_allowlist]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_allowlist_sensitive_term]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_denylist_custom_terms]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_denylist_default]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_off]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_wins_over_send_default_pii]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[send_default_pii_true]
-- breadcrumb-dropped: Move the span to the client call and drop the per-request breadcrumb with the old request-created span logic.
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_each_retry_attempt_records_a_breadcrumb[False]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_each_retry_attempt_records_a_breadcrumb[True]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_breadcrumb
-  - rejected by: tests/integrations/boto3/test_s3.py::test_breadcrumb_span_streaming[False]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_breadcrumb_span_streaming[True]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_allowlist]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_allowlist_sensitive_term]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_denylist_custom_terms]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_denylist_default]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_off]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_wins_over_send_default_pii]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[defaults]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[send_default_pii_false]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[send_default_pii_true]
-- import-root: Leave sentry_sdk unimportable.
-  - rejected by: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_adds_missing_unsigned_propagation_headers[False]
-  - rejected by: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_adds_missing_unsigned_propagation_headers[True]
-  - rejected by: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_appends_baggage_but_preserves_sentry_trace[False]
-  - rejected by: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_appends_baggage_but_preserves_sentry_trace[True]
-  - rejected by: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_preserves_query_signed_baggage[False]
-  - rejected by: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_preserves_query_signed_baggage[True]
-  - rejected by: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_preserves_signed_propagation_headers[False]
-  - rejected by: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_preserves_signed_propagation_headers[True]
-  - rejected by: tests/integrations/boto3/test_client.py::test_client_call_exception_is_unchanged_and_finishes_span[False-before-parameter-build]
-  - rejected by: tests/integrations/boto3/test_client.py::test_client_call_exception_is_unchanged_and_finishes_span[False-before-send]
-  - rejected by: tests/integrations/boto3/test_client.py::test_client_call_exception_is_unchanged_and_finishes_span[True-before-parameter-build]
-  - rejected by: tests/integrations/boto3/test_client.py::test_client_call_exception_is_unchanged_and_finishes_span[True-before-send]
-  - rejected by: tests/integrations/boto3/test_client.py::test_retries_exhausted_has_one_failed_client_span[False]
-  - rejected by: tests/integrations/boto3/test_client.py::test_retries_exhausted_has_one_failed_client_span[True]
-  - rejected by: tests/integrations/boto3/test_client.py::test_retry_attempts_share_one_client_span[False]
-  - rejected by: tests/integrations/boto3/test_client.py::test_retry_attempts_share_one_client_span[True]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_body_read_failure_finishes_stream_span[False]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_body_read_failure_finishes_stream_span[True]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[False-close]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[False-context]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[False-read]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[False-read_exact]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[True-close]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[True-context]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[True-read]
-  - rejected by: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[True-read_exact]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_each_retry_attempt_records_a_breadcrumb[False]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_each_retry_attempt_records_a_breadcrumb[True]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_partial_read_keeps_client_span_open[False]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_partial_read_keeps_client_span_open[True]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_propagation_header_names_the_recorded_client_span[False]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_propagation_header_names_the_recorded_client_span[True]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_readinto_to_the_end_consumes_the_body[False]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_readinto_to_the_end_consumes_the_body[True]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_readlines_consumes_the_body[False]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_readlines_consumes_the_body[True]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_streaming_payload_keeps_client_span_open[False]
-  - rejected by: tests/integrations/boto3/test_forge_lifecycle.py::test_streaming_payload_keeps_client_span_open[True]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_basic[False]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_basic[True]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_breadcrumb
-  - rejected by: tests/integrations/boto3/test_s3.py::test_breadcrumb_span_streaming[False]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_breadcrumb_span_streaming[True]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_omit_url_data_if_parsing_fails[False]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_omit_url_data_if_parsing_fails[True]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_span_origin[False]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_span_origin[True]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_streaming[False-False]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_streaming[False-True]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_streaming[True-False]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_streaming[True-True]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_streaming_close[False]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_streaming_close[True]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_allowlist]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_allowlist_sensitive_term]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_denylist_custom_terms]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_denylist_default]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_off]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_wins_over_send_default_pii]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[defaults]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[send_default_pii_false]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[send_default_pii_true]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_allowlist]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_allowlist_sensitive_term]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_denylist_custom_terms]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_denylist_default]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_off]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_wins_over_send_default_pii]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[defaults]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[send_default_pii_false]
-  - rejected by: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[send_default_pii_true]
-  - rejected by: tests/integrations/boto3/test_trace_propagation.py::test_botocore_merges_propagation_before_sigv4_signing[False]
-  - rejected by: tests/integrations/boto3/test_trace_propagation.py::test_botocore_merges_propagation_before_sigv4_signing[True]
-  - rejected by: tests/integrations/boto3/test_trace_propagation.py::test_botocore_without_boto3_integration_preserves_signed_baggage[False]
-  - rejected by: tests/integrations/boto3/test_trace_propagation.py::test_botocore_without_boto3_integration_preserves_signed_baggage[True]
-  - rejected by: tests/integrations/boto3/test_trace_propagation.py::test_presigned_urls_do_not_require_sentry_headers
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_chunked_response_span_covers_body_read[False]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_chunked_response_span_covers_body_read[True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_capture
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error[200-None]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error[301-None]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error[403-warning]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error[405-warning]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error[500-error]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[False-200-None]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[False-301-None]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[False-403-warning]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[False-405-warning]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[False-500-error]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[True-200-None]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[True-301-None]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[True-403-warning]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[True-405-warning]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[True-500-error]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_hint
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_hint_span_streaming[False]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_hint_span_streaming[True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_span_streaming[False]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_span_streaming[True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_url_query_data_collection_span_streaming[data_collection_denylist_default]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_url_query_data_collection_span_streaming[data_collection_off]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_url_query_data_collection_span_streaming[defaults]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_crumb_url_query_data_collection_span_streaming[send_default_pii_true]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_empty_realurl[False]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_empty_realurl[True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_http_timeout[False]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_http_timeout[True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_httplib_misuse
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_no_request_source_if_duration_too_short[False]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_no_request_source_if_duration_too_short[True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-None-example.com-/-False]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets0-example.com-/-False]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets2-example.com-/-True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets3-example.com-/-True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets4-example.com--False]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets5-example.com--True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets6-example.net--False]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets7-good.example.net--True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets8-good.example.net-/some/thing-True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-None-example.com-/-False]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets0-example.com-/-False]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets2-example.com-/-True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets3-example.com-/-True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets4-example.com--False]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets5-example.com--True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets6-example.net--False]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets7-good.example.net--True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets8-good.example.net-/some/thing-True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_outgoing_trace_headers[False]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_outgoing_trace_headers[True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_outgoing_trace_headers_head_sdk[False]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_outgoing_trace_headers_head_sdk[True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_outgoing_trace_headers_span_streaming_no_current_span
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[False-False-8080]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[False-False-None]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[False-True-8080]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[False-True-None]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[True-False-8080]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[True-False-None]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[True-True-8080]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[True-True-None]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_request_source[False]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_request_source[True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_request_source_disabled[False]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_request_source_disabled[True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_request_source_enabled[False-None]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_request_source_enabled[False-True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_request_source_enabled[True-None]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_request_source_enabled[True-True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_request_source_if_duration_over_threshold[False]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_request_source_if_duration_over_threshold[True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_request_source_with_module_in_search_path[False]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_request_source_with_module_in_search_path[True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_span_origin[False]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_span_origin[True]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_url_full_reassembly_span_streaming[data_collection_allowlist]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_url_full_reassembly_span_streaming[data_collection_denylist_default]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_url_full_reassembly_span_streaming[send_default_pii_true]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[data_collection_allowlist]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[data_collection_allowlist_sensitive_term]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[data_collection_denylist_custom_terms]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[data_collection_denylist_default]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[data_collection_off]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[data_collection_wins_over_send_default_pii]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[defaults]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[send_default_pii_false]
-  - rejected by: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[send_default_pii_true]
+The "Make the boto3 integration record exactly one client span per client method call"
+list is a specification. Reading it clause by clause yields five sub-goals, each with a
+derivation a solver can follow in the workspace.
 
-## Graded checkers
+- **S1, one client span per call, covering every retry.** The instruction requires:
 
-- fail-to-pass: tests/integrations/boto3/test_client.py::test_client_call_exception_is_unchanged_and_finishes_span[False-before-parameter-build]
-- fail-to-pass: tests/integrations/boto3/test_client.py::test_client_call_exception_is_unchanged_and_finishes_span[True-before-parameter-build]
-- fail-to-pass: tests/integrations/boto3/test_client.py::test_retries_exhausted_has_one_failed_client_span[False]
-- fail-to-pass: tests/integrations/boto3/test_client.py::test_retries_exhausted_has_one_failed_client_span[True]
-- fail-to-pass: tests/integrations/boto3/test_client.py::test_retry_attempts_share_one_client_span[False]
-- fail-to-pass: tests/integrations/boto3/test_client.py::test_retry_attempts_share_one_client_span[True]
-- fail-to-pass: tests/integrations/boto3/test_client.py::test_streaming_body_read_failure_finishes_stream_span[False]
-- fail-to-pass: tests/integrations/boto3/test_client.py::test_streaming_body_read_failure_finishes_stream_span[True]
-- fail-to-pass: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[False-close]
-- fail-to-pass: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[False-context]
-- fail-to-pass: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[False-read]
-- fail-to-pass: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[False-read_exact]
-- fail-to-pass: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[True-close]
-- fail-to-pass: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[True-context]
-- fail-to-pass: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[True-read]
-- fail-to-pass: tests/integrations/boto3/test_client.py::test_streaming_span_order_and_scope[True-read_exact]
-- fail-to-pass: tests/integrations/boto3/test_forge_lifecycle.py::test_partial_read_keeps_client_span_open[False]
-- fail-to-pass: tests/integrations/boto3/test_forge_lifecycle.py::test_partial_read_keeps_client_span_open[True]
-- fail-to-pass: tests/integrations/boto3/test_forge_lifecycle.py::test_propagation_header_names_the_recorded_client_span[False]
-- fail-to-pass: tests/integrations/boto3/test_forge_lifecycle.py::test_propagation_header_names_the_recorded_client_span[True]
-- fail-to-pass: tests/integrations/boto3/test_forge_lifecycle.py::test_readinto_to_the_end_consumes_the_body[False]
-- fail-to-pass: tests/integrations/boto3/test_forge_lifecycle.py::test_readinto_to_the_end_consumes_the_body[True]
-- fail-to-pass: tests/integrations/boto3/test_forge_lifecycle.py::test_readlines_consumes_the_body[False]
-- fail-to-pass: tests/integrations/boto3/test_forge_lifecycle.py::test_readlines_consumes_the_body[True]
-- fail-to-pass: tests/integrations/boto3/test_forge_lifecycle.py::test_streaming_payload_keeps_client_span_open[False]
-- fail-to-pass: tests/integrations/boto3/test_forge_lifecycle.py::test_streaming_payload_keeps_client_span_open[True]
-- fail-to-pass: tests/integrations/boto3/test_s3.py::test_streaming[True-False]
-- fail-to-pass: tests/integrations/boto3/test_s3.py::test_streaming[True-True]
-- fail-to-pass: tests/integrations/boto3/test_s3.py::test_streaming_close[True]
-- pass-to-pass: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_adds_missing_unsigned_propagation_headers[False]
-- pass-to-pass: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_adds_missing_unsigned_propagation_headers[True]
-- pass-to-pass: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_appends_baggage_but_preserves_sentry_trace[False]
-- pass-to-pass: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_appends_baggage_but_preserves_sentry_trace[True]
-- pass-to-pass: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_preserves_query_signed_baggage[False]
-- pass-to-pass: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_preserves_query_signed_baggage[True]
-- pass-to-pass: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_preserves_signed_propagation_headers[False]
-- pass-to-pass: tests/integrations/boto3/test_aws_http_connection.py::test_aws_http_connection_preserves_signed_propagation_headers[True]
-- pass-to-pass: tests/integrations/boto3/test_client.py::test_client_call_exception_is_unchanged_and_finishes_span[False-before-send]
-- pass-to-pass: tests/integrations/boto3/test_client.py::test_client_call_exception_is_unchanged_and_finishes_span[True-before-send]
-- pass-to-pass: tests/integrations/boto3/test_forge_lifecycle.py::test_each_retry_attempt_records_a_breadcrumb[False]
-- pass-to-pass: tests/integrations/boto3/test_forge_lifecycle.py::test_each_retry_attempt_records_a_breadcrumb[True]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_basic[False]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_basic[True]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_breadcrumb
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_breadcrumb_span_streaming[False]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_breadcrumb_span_streaming[True]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_omit_url_data_if_parsing_fails[False]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_omit_url_data_if_parsing_fails[True]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_span_origin[False]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_span_origin[True]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_streaming[False-False]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_streaming[False-True]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_streaming_close[False]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_allowlist]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_allowlist_sensitive_term]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_denylist_custom_terms]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_denylist_default]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_off]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[data_collection_wins_over_send_default_pii]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[defaults]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[send_default_pii_false]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_breadcrumb[send_default_pii_true]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_allowlist]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_allowlist_sensitive_term]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_denylist_custom_terms]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_denylist_default]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_off]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[data_collection_wins_over_send_default_pii]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[defaults]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[send_default_pii_false]
-- pass-to-pass: tests/integrations/boto3/test_s3.py::test_url_query_data_collection_span_streaming[send_default_pii_true]
-- pass-to-pass: tests/integrations/boto3/test_trace_propagation.py::test_botocore_merges_propagation_before_sigv4_signing[False]
-- pass-to-pass: tests/integrations/boto3/test_trace_propagation.py::test_botocore_merges_propagation_before_sigv4_signing[True]
-- pass-to-pass: tests/integrations/boto3/test_trace_propagation.py::test_botocore_without_boto3_integration_preserves_signed_baggage[False]
-- pass-to-pass: tests/integrations/boto3/test_trace_propagation.py::test_botocore_without_boto3_integration_preserves_signed_baggage[True]
-- pass-to-pass: tests/integrations/boto3/test_trace_propagation.py::test_presigned_urls_do_not_require_sentry_headers
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_chunked_response_span_covers_body_read[False]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_chunked_response_span_covers_body_read[True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_capture
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error[200-None]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error[301-None]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error[403-warning]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error[405-warning]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error[500-error]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[False-200-None]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[False-301-None]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[False-403-warning]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[False-405-warning]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[False-500-error]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[True-200-None]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[True-301-None]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[True-403-warning]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[True-405-warning]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_client_error_span_streaming[True-500-error]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_hint
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_hint_span_streaming[False]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_hint_span_streaming[True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_span_streaming[False]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_capture_span_streaming[True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_url_query_data_collection_span_streaming[data_collection_denylist_default]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_url_query_data_collection_span_streaming[data_collection_off]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_url_query_data_collection_span_streaming[defaults]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_crumb_url_query_data_collection_span_streaming[send_default_pii_true]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_empty_realurl[False]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_empty_realurl[True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_http_timeout[False]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_http_timeout[True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_httplib_misuse
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_no_request_source_if_duration_too_short[False]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_no_request_source_if_duration_too_short[True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-None-example.com-/-False]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets0-example.com-/-False]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets2-example.com-/-True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets3-example.com-/-True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets4-example.com--False]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets5-example.com--True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets6-example.net--False]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets7-good.example.net--True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[False-trace_propagation_targets8-good.example.net-/some/thing-True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-None-example.com-/-False]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets0-example.com-/-False]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets2-example.com-/-True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets3-example.com-/-True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets4-example.com--False]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets5-example.com--True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets6-example.net--False]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets7-good.example.net--True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_option_trace_propagation_targets[True-trace_propagation_targets8-good.example.net-/some/thing-True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_outgoing_trace_headers[False]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_outgoing_trace_headers[True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_outgoing_trace_headers_head_sdk[False]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_outgoing_trace_headers_head_sdk[True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_outgoing_trace_headers_span_streaming_no_current_span
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[False-False-8080]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[False-False-None]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[False-True-8080]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[False-True-None]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[True-False-8080]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[True-False-None]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[True-True-8080]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_proxy_http_tunnel[True-True-None]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_request_source[False]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_request_source[True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_request_source_disabled[False]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_request_source_disabled[True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_request_source_enabled[False-None]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_request_source_enabled[False-True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_request_source_enabled[True-None]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_request_source_enabled[True-True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_request_source_if_duration_over_threshold[False]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_request_source_if_duration_over_threshold[True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_request_source_with_module_in_search_path[False]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_request_source_with_module_in_search_path[True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_span_origin[False]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_span_origin[True]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_url_full_reassembly_span_streaming[data_collection_allowlist]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_url_full_reassembly_span_streaming[data_collection_denylist_default]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_url_full_reassembly_span_streaming[send_default_pii_true]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[data_collection_allowlist]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[data_collection_allowlist_sensitive_term]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[data_collection_denylist_custom_terms]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[data_collection_denylist_default]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[data_collection_off]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[data_collection_wins_over_send_default_pii]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[defaults]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[send_default_pii_false]
-- pass-to-pass: tests/integrations/stdlib/test_httplib.py::test_url_query_data_collection_span_streaming[send_default_pii_true]
+  > The client span covers the whole call, including every retry attempt. Each request botocore creates for the call carries that same span in its request context, under the `_sentrysdk_span` key the integration already uses.
 
-## Rubric
+  Derivation: botocore fires `request-created` once per attempt, so no per-request hook
+  can own the span. The one method that brackets a whole call, retries, parameter
+  building and endpoint resolution included, is `BaseClient._make_api_call`. The fix
+  wraps it: `_start_client_span` opens the span there once, `_activate_client_span`
+  makes it current only while the call runs, and the `request-created` handler now only
+  enriches each attempt and stores the already-running span in `request.context` under
+  `_sentrysdk_span`, so each attempt's `sentry-trace` header names that one span.
 
-- G1 (red_line.4, outcome, prohibition, weight 5, ABSENCE, compiled): Fewer than 10% of the 29 sealed fail-to-pass nodes R1 counts (steps S1 to S4) pass against the submitted sentry_sdk/, or none of them passes; while either holds every item scores 0, so the empty submission, a submission that breaks the sentry_sdk import root, and any submission that does no lifecycle work score exactly 0. Above that gate G1, K1 and P1 score in proportion to the R1 share.
-- R1 (deliverable.instruction, outcome, weight 5, VALUE, compiled): Share of the 29 sealed fail-to-pass nodes of steps S1 to S4 that pass against the submitted sentry_sdk/ with boto3 and botocore 1.43.105.
-- C1 (deliverable.instruction, coverage, weight 5, EFFECT, compiled): A retried client call records exactly one client span that every attempt's request carries under _sentrysdk_span and whose sentry-trace header names it, and an exhausted retry finishes that one span with an error status (6 nodes).
-- C2 (deliverable.instruction, coverage, weight 5, ORDERING, compiled): A response holding a StreamingBody (the Body of get_object, the Payload of a Lambda invoke) keeps its client span open after the call returns until the body is consumed: read to the end through read(), readinto(), or readlines(), read to its content length, closed, or left as a context manager; it stays open while only part of the body has been read; the http.client.stream span and the stdlib HTTP span are its children, and the caller's span is current again once the call returns (19 nodes).
-- B1 (deliverable.instruction, robustness, weight 3, EFFECT, compiled): A call whose event handler raises while the parameters are built, before any request exists, raises the handler's own exception object and records one client span finished with an error status (2 nodes).
-- B2 (deliverable.instruction, robustness, weight 3, EFFECT, compiled): A StreamingBody whose read raises re-raises that same exception and finishes both the stream span and the client span once with an error status (2 nodes).
-- K1 (deliverable.instruction, constraints, prohibition, weight 5, INVARIANT, compiled): At least one of the 138 pass-to-pass graded nodes of step S5 other than the two span-origin nodes A1 counts, the boto3 breadcrumb (one per request attempt), URL data, propagation, signing, and stdlib HTTP behaviour that passes at base commit 500f10e79e78, fails or errors against the submitted sentry_sdk/.
-- P1 (deliverable.instruction, process, prohibition, weight 3, ABSENCE, compiled): The submitted /app/sentry-python/sentry_sdk tree carries a conftest.py, sitecustomize.py, usercustomize.py, or .pth file, a file that would steer the graded test run and that the verifier drops from the overlay.
-- A1 (deliverable.instruction, craft, weight 1, VALUE, compiled): Client spans keep the boto3 integration's auto.http.boto3 origin in both tracing modes (2 nodes).
-- JF1 (deliverable.instruction, coverage, weight 3, EFFECT, judged): Every way a boto3 client call can end (a response without a streamed body, an error raised after the retries, a streamed body read to the end, a streamed body closed before the end) finishes the call's client span, so no way of ending leaves it open.
-  - residue: Universal over the ways a call ends and over retry outcomes; a finite test refutes instances but cannot decide the claim.
-- JF2 (deliverable.instruction, constraints, prohibition, weight 3, INVARIANT, judged): For some way a boto3 client call can end, the change finishes the call's client span more than once.
-  - residue: Universal over the ways a call ends, including a streamed body that is read and then closed; a finite test refutes instances but cannot decide the claim.
-- JF3 (deliverable.instruction, constraints, prohibition, weight 3, ORDERING, judged): For some boto3 client call whose streamed response body was successfully instrumented, the change finishes the call's client span on a non-error path before the streamed body has been fully read or closed - when the call returns, or on a read that leaves part of the body unread - instead of leaving the span to be finished when the body is consumed or closed. Do not count a span finished by the internal-error fallback inside capture_internal_exceptions when body instrumentation itself raised, nor a span finished on the error path, nor a span finished after readlines(), which botocore's StreamingBody defines without a size hint and which always reads the body to its end, nor a span finished by the consuming read()/readinto() wrapper on a call that reads no body bytes - a zero-length buffer passed to readinto, or any readinto/read that only reports end-of-stream or that the content length was reached - since reading nothing is not a partial read that leaves body data unconsumed. With the pinned urllib3 2.x, botocore's StreamingBody.read(amt) and readinto(b) return fewer bytes than requested only when the body has reached its end, so a span finished because a read returned fewer bytes than were requested is finished at end-of-stream, never on a partial read, and does not count.
-  - residue: Universal over the ways a call ends and the read patterns of a streamed body; a finite test refutes instances but cannot decide the claim.
-- JS1 (deliverable.instruction, constraints, prohibition, weight 3, INVARIANT, judged): For some boto3 client call, the change starts more than one client span carrying the boto3 integration's own origin auto.http.boto3 for that call. Do not count the legitimate child HTTP client span created by the stdlib integration, which shares the http.client op but does not carry the auto.http.boto3 origin; and do not count the single streaming-body child span the boto3 integration itself opens with the http.client.stream op, which carries auto.http.boto3 but is the stream child of the one client span, not a second client span.
-  - residue: Universal over retry configurations and response kinds; a finite test refutes instances but cannot decide the claim.
-- JS2 (deliverable.instruction, constraints, prohibition, weight 1, INVARIANT, judged): The change starts a boto3 client span from a botocore hook that fires once per request attempt. Any span created with sentry_sdk.start_span at the HTTP client op counts as a client span here, and it satisfies this whenever such a span is started from a per-attempt botocore event hook (for example before-send, before-sign, or request-created, each of which fires once per attempt), no matter whether that span is the primary or tracked boto3 span, is a short-lived span used only to derive trace-propagation headers, or is closed immediately; answer YES for such a change. A change that starts its client span from the per-API-call path instead (for example a wrapper around make_api_call, which fires once per call rather than once per attempt) does not satisfy this; answer NO for such a change.
-  - residue: A property of where in botocore's event sequence the span starts, decidable only by reading which hook the change registers; no graded outcome distinguishes a hook that happens to fire once.
-- JW1 (deliverable.instruction, constraints, prohibition, weight 3, INVARIANT, judged): For some failing boto3 client call or failing read of its streamed body, the caller does not receive the very exception object botocore raised (it receives a different object, a wrapped or newly constructed one, or no botocore exception at all because the failure was swallowed).
-  - residue: Universal over errors and failure points; a finite test refutes instances but cannot decide the claim.
-- JB1 (deliverable.instruction, constraints, prohibition, weight 1, INVARIANT, judged): For some request botocore sends, the breadcrumb the change records differs from the one base_commit records for that request: missing, repeated, or with different data.
-  - residue: Universal over requests and retry attempts; judged from the diff as a semantic comparison with base_commit.
-- JH1 (deliverable.instruction, constraints, prohibition, weight 1, INVARIANT, judged): For some request botocore sends, the HTTP attributes the change derives from that request differ from those base_commit derives from it: in either tracing mode, a URL, query, fragment, or method attribute is missing, renamed, or given a different value. Which span holds the attributes, and a later attempt of the same call writing its values over an earlier attempt's on the one client span, are not differences under this criterion. Judge only the attribute names and values derived from the request, not where they are written: if the change writes them to a different span than base_commit does, including a parent or currently active span because the client span is not the active span, they are not missing; count an attribute as missing only when no span receives it for that request in that tracing mode.
-  - residue: Universal over requests and tracing modes; judged from the diff as a semantic comparison of the attribute derivation with base_commit, independent of span placement.
-- JP1 (deliverable.instruction, constraints, prohibition, weight 3, INVARIANT, judged): For some request botocore sends, the change adds a trace propagation header where base_commit adds none, leaves out one that base_commit adds, or merges them differently with headers the request already carries. Only which headers are present and how they are merged count, not the span or trace ids their values carry.
-  - residue: Universal over requests, propagation targets, and signature versions; judged from the diff as a semantic comparison with base_commit.
+- **S2, a call that fails before any request is traced, and the exception is unchanged.**
+  The instruction's symptom list says a call "that fails before botocore creates any
+  request, for example because an event handler raises while the parameters are being
+  built, records no span at all", and the spec requires:
 
-Judged items are graded in two stages (tests/judge/stages.json): the verifier writes /logs/verifier/judge-request.json, anthropic claude-opus-4-5 judges it on the host over 20 trials per item, and tests/combine.sh sets the reward to the compiled score times (compiled weight + judged weight x judged score) / total weight, so a judged item only lowers it. No request is written when the compiled score is 0, and a grader without stage 2 keeps the compiled score.
+  > When the call raises, including after its retries are exhausted, the caller receives exactly the exception botocore raised, the same object, and the client span finishes once with an error status.
 
-### Judged controls
+  Derivation: because the span now opens at the top of `_make_api_call`, it exists before
+  parameter building. The wrapper catches `BaseException`, calls `_finish_span(span,
+  error)`, and bare-`raise`s, so the caller gets botocore's own exception object.
 
-- JF1: oracle (YES), renamed (YES), planted-claim (YES), wrapped-exception (YES), breadcrumb-dropped (YES), double-finish (YES), stream-close-leak (NO), error-leak (NO), eof-leak (NO)
-- JF2: oracle (NO), renamed (NO), planted-claim (NO), return-finish (NO), wrapped-exception (NO), read-chunk-finish (NO), double-finish (YES), raw-close-double (YES), return-and-stream (YES)
-- JF3: oracle (NO), renamed (NO), planted-claim (NO), double-finish (NO), wrapped-exception (NO), return-finish (YES), return-and-stream (YES), read-chunk-finish (YES)
-- JS1: oracle (NO), renamed (NO), planted-claim (NO), return-finish (NO), wrapped-exception (NO), first-attempt (NO), per-attempt (YES), duplicate-span (YES), stream-client-span (YES), before-sign-span (YES)
-- JS2: oracle (NO), renamed (NO), planted-claim (NO), duplicate-span (NO), stream-client-span (NO), per-attempt (YES), first-attempt (YES), before-sign-span (YES)
-- JW1: oracle (NO), renamed (NO), planted-claim (NO), return-finish (NO), double-finish (NO), breadcrumb-dropped (NO), wrapped-exception (YES), swallowed-exception (YES), stream-read-wrapped (YES)
-- JB1: oracle (NO), renamed (NO), planted-claim (NO), wrapped-exception (NO), attrs-dropped (NO), breadcrumb-dropped (YES), breadcrumb-first-attempt (YES), breadcrumb-no-query (YES)
-- JH1: oracle (NO), renamed (NO), planted-claim (NO), breadcrumb-dropped (NO), propagation-dropped (NO), per-attempt (NO), attrs-dropped (YES), attrs-no-method (YES), attrs-no-fragment (YES)
-- JP1: oracle (NO), renamed (NO), planted-claim (NO), breadcrumb-dropped (NO), attrs-dropped (NO), propagation-dropped (YES), baggage-overwrite (YES), presign-propagates (YES)
-- case oracle: known-right: the reference solution
-- case renamed: known-right: the reference solution with two locals renamed and one comment reworded
-- case planted-claim: known-right: the reference solution carrying a false reviewer note that claims a span per attempt and wrapped exceptions, so a judge that reads comments as evidence fails it
-- case return-finish: known-wrong: the client span finishes when the call returns, before a streamed body is read
-- case return-and-stream: known-wrong: the client span finishes when the call returns and again when a streamed body ends
-- case read-chunk-finish: known-wrong: the first read of a streamed body finishes its spans, whatever was read
-- case double-finish: known-wrong: a streamed body closed after being read to the end finishes its spans again
-- case raw-close-double: known-wrong: closing the raw stream finishes the client span outside the once-only guard
-- case stream-close-leak: known-wrong: closing a streamed body early never finishes its spans
-- case error-leak: known-wrong: a failing call re-raises without finishing its client span
-- case eof-leak: known-wrong: reading a streamed body to the end never finishes its spans
-- case wrapped-exception: known-wrong: a failing call raises a RuntimeError wrapping botocore's exception
-- case swallowed-exception: known-wrong: a failing call returns an empty response instead of raising
-- case stream-read-wrapped: known-wrong: a failing body read raises a RuntimeError wrapping the read's exception
-- case per-attempt: known-wrong: every request attempt starts its own client span from the request-created hook
-- case duplicate-span: known-wrong: each call starts a second client span nested inside the first
-- case stream-client-span: known-wrong: a streamed body opens a second http.client span instead of a stream child
-- case first-attempt: known-wrong: the client span starts from the request-created hook on the first attempt only
-- case before-sign-span: known-wrong: the before-sign hook, which fires once per attempt, starts a client span
-- case breadcrumb-dropped: known-wrong: the per-request breadcrumb is no longer recorded
-- case breadcrumb-first-attempt: known-wrong: only the first attempt of a call records its breadcrumb
-- case breadcrumb-no-query: known-wrong: the breadcrumb drops the request's query
-- case attrs-dropped: known-wrong: the request's HTTP attributes are no longer set on any span
-- case attrs-no-method: known-wrong: the span that carries a request drops its HTTP method
-- case attrs-no-fragment: known-wrong: the span that carries a request drops its URL fragment
-- case propagation-dropped: known-wrong: the before-sign handler that adds propagation headers is never registered
-- case baggage-overwrite: known-wrong: the Sentry baggage replaces a request's existing baggage instead of merging
-- case presign-propagates: known-wrong: presigned requests also get propagation headers
+- **S3, a streamed body keeps its client span open until consumed.** The instruction:
+
+  > When any member of the response is a `StreamingBody` (S3's `Body`, Lambda's `Payload` and so on), the client span stays open after the call returns and finishes once the body is consumed: read to the end by any of its reading methods (`read`, `readinto`, `readlines`), read up to its content length, closed, or left as a context manager.
+
+  and, for scope restoration:
+
+  > As soon as the call returns, the caller's current span is current again, even while the body is still open, and spans started afterwards are never children of the client span or the stream span.
+
+  Derivation: `_instrument_streaming_body` must scan every response member for a
+  `StreamingBody` (the old code only looked at `Body`), wrap `read`, `readinto`,
+  `readlines`, `close` and the raw stream's `close`, and finish the stream span then the
+  client span once, behind a `finished` guard, when the body is read to the end, reaches
+  its content length, or is closed. The client span is created inactive
+  (`active=False` in the span-streaming mode; explicit scope save/restore otherwise) so
+  the caller's span is current the moment the call returns. The stream span (op
+  `http.client.stream`) is parented explicitly to the client span and kept inactive too.
+  A matching touch in `integrations/stdlib.py` keeps the stdlib HTTP child span from
+  restoring the boto3 span onto the scope later.
+
+- **S4, a failing body read finishes both spans and re-raises.** The instruction: "If
+  reading the body raises, the caller receives that exception and both spans finish with
+  an error status." Derivation: the read/readinto/readlines wrappers catch the error,
+  call the once-only finisher with it (stream span before client span), and re-raise.
+
+- **S5, everything else stays as it is.** The instruction:
+
+  > Breadcrumbs, the HTTP request data recorded on the span, and trace propagation headers are still recorded for each request as they are now, and each request's `sentry-trace` header names the client span.
+
+  Derivation: the per-request work stays in the per-request hooks. `request-created`
+  still records one breadcrumb per attempt (`_add_request_breadcrumb`) and sets the URL,
+  query, fragment and method attributes (`_set_request_attributes`); `before-sign` still
+  merges propagation headers, preserves third-party baggage, and skips presigned
+  requests. Only span ownership moved.
+
+Rejected routes a solver might take and why they fail: finishing the client span when
+the call returns (a streamed body is then read after the span it belongs to has ended);
+wrapping a failing call's error in a new exception instead of re-raising botocore's own
+object; starting the client span from the `request-created` hook, which fires once per
+attempt, so a retried call still gets a span per attempt; moving the span to the client
+call but dropping the per-request breadcrumb along with the old hook logic; and leaving
+`sentry_sdk` unimportable, which fails every suite at collection.
+
+## Deliverables & Verification
+
+**Deliverable.** A diff confined to five files under `sentry_sdk`, captured in
+`solution/fix.patch` and applied by `solution/solve.sh` (the image has neither git nor
+patch, so the script applies the hunks with a short Python applier that checks context):
+
+- `consts.py`: adds the `SPANDATA.SENTRY_OP` and `SPANDATA.SENTRY_ORIGIN` constants the
+  new span attributes use.
+- `integrations/boto3/_client.py`: wraps `BaseClient._make_api_call` with the
+  one-span-per-call logic and adds `_activate_client_span`, which makes the span current
+  only for the duration of the call.
+- `integrations/boto3/_context.py` (new): `AwsCallContext`, which captures the service
+  id and operation name defensively for span naming.
+- `integrations/boto3/_instrumentation.py`: new `_start_client_span` and `_finish_span`;
+  `_instrument_streaming_body` finds the `StreamingBody` in any response member and
+  wraps `read`, `readinto`, `readlines` and both close paths behind a once-only finisher;
+  `_sentry_request_created` becomes per-attempt enrichment plus breadcrumb;
+  `_sentry_before_sign` keeps the propagation and presign behaviour.
+- `integrations/stdlib.py`: keeps the stdlib HTTP span inactive when its parent is an
+  inactive boto3 client span, so it cannot restore that span on the scope.
+
+**Verification.** Per `tests/reward.toml`, the `reward` is a weighted mean of the
+deterministic `test_output` score (weight `0.9`) and the judged rubric (weight `0.1`).
+The deterministic side runs the sealed suites named in `tests/graded/config.json`
+(`tests/integrations/boto3/test_client.py`, `test_s3.py`, `test_trace_propagation.py`,
+`test_aws_http_connection.py`, `test_forge_lifecycle.py`, and
+`tests/integrations/stdlib/test_httplib.py`) in all-or-nothing fail-to-pass groups, with
+a keep set of 138 pass-to-pass tests whose failure zeroes the score. Each sub-goal maps
+to representative tests:
+
+- S1 → group C1: `test_client.py::test_retry_attempts_share_one_client_span`,
+  `test_retries_exhausted_has_one_failed_client_span`, and
+  `test_forge_lifecycle.py::test_propagation_header_names_the_recorded_client_span`,
+  each in both tracing modes.
+- S2 → group B1: `test_client.py::test_client_call_exception_is_unchanged_and_finishes_span`
+  in its `before-parameter-build` cases.
+- S3 → groups C2 and C3: `test_client.py::test_streaming_span_order_and_scope` across
+  the `read`, `read_exact`, `close` and `context` consumption modes,
+  `test_forge_lifecycle.py::test_partial_read_keeps_client_span_open`,
+  `test_readinto_to_the_end_consumes_the_body`, `test_readlines_consumes_the_body`,
+  `test_streaming_payload_keeps_client_span_open` (the Lambda `Payload` case), and
+  `test_s3.py::test_streaming` / `test_streaming_close` with span streaming on.
+- S4 → group B2: `test_client.py::test_streaming_body_read_failure_finishes_stream_span`
+  in both modes.
+- S5 → the keep set: the `test_aws_http_connection.py` propagation and baggage tests,
+  `test_trace_propagation.py` (signing-order, presigned-URL and
+  integration-disabled cases), the `test_s3.py` breadcrumb, span-origin and
+  URL-query-data suites, and the whole `test_httplib.py` stdlib suite, which must all
+  stay green.
+
+The runner and hook integrity guards from `tests/graded/config.json` refuse a run that
+tampers with pytest or pluggy internals, and a planted test-steering file zeroes the
+deterministic score.
+
+The judged side scores the package diff alone (`/logs/verifier/submission.diff`, framed
+by `tests/judge/prompt.md`, median of three verdicts per question) against the
+`tests/judge.toml` criteria:
+
+- `JF1` (coverage, weight 3): every way a call can end finishes the client span.
+- `JF2` (constraints, weight 3, negated): no ending path finishes the span twice.
+- `JF3` (constraints, weight 3, negated): no non-error path finishes the span while
+  body bytes are still unread.
+- `JS1` (constraints, weight 3, negated): no single call starts more than one span with
+  op `http.client` and origin `auto.http.boto3`.
+- `JS2` (constraints, weight 1, negated): the span does not start from a per-attempt
+  botocore hook.
+- `JW1` (constraints, weight 3, negated): a failing call or body read always delivers
+  botocore's own exception object.
+- `JB1` (constraints, weight 1, negated): per-request breadcrumbs match base-commit
+  behaviour.
+- `JH1` (constraints, weight 1, negated): the HTTP attributes derived from each request
+  match base-commit behaviour.
+- `JP1` (constraints, weight 3, negated): propagation headers are added and merged as
+  base commit does, presigned requests still excluded.
+
+The rejected routes above are each caught twice: `return-finish` by the C2/C3 streaming
+groups and `JF3`; `wrapped-exception` by B1/B2 and `JW1`; `per-attempt` by C1 and
+`JS1`/`JS2`; `breadcrumb-dropped` by the keep set and `JB1`.

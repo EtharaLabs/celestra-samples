@@ -1,10 +1,8 @@
 # Kept a different size from other tasks' .dockerignore: concurrent Docker builds can swap same-named, same-sized files.
 *
 !binary.txt
-!combine.py
 !graded
 !judge
-!judge-controls
 !judge.toml
 !runner_guard.py
 !requirements-tools.txt

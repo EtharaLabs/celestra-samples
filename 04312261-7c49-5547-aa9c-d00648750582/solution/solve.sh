@@ -1,8 +1,8 @@
 #!/bin/bash
 # FORGE-CANARY-BEGIN
-# FORGE-CANARY-SLOT-1: 5febeb0c1c03629bbaa5694d0a6a6cf0cab6d3776f07f2e1d40e535e6f073d88
-# FORGE-CANARY-SLOT-2: afd7ca6c9d66c372959b18f311d0bbd7901485efe999c235babb87a0ccc919d7
-# FORGE-CANARY-SLOT-3: 852460d8bfce5b9ad30a328f3ceed9f15a9b794a3962d22f4caa48679f96f454
+# FORGE-CANARY-SLOT-1: 86618fce21001f943ab7b5841a1d410006660c75d767a4c8550cf9cd757c7c7c
+# FORGE-CANARY-SLOT-2: a1e0522178865a2d0164d4660e01e25921e3a75ed8fcac119b954266c76ba542
+# FORGE-CANARY-SLOT-3: 2331a6c6aecd9d1b98912092ab7fe626f0f5f1ba5155a88280ae1595f57d1309
 # FORGE-CANARY-END
 # Reference fix: the unified diff below is applied to the checkout at its pinned base commit.
 # The image has neither git nor patch, so a short Python script applies it and checks every
@@ -1150,26 +1150,26 @@ def split_lines(text):
     return re.findall(r"[^\n]*\n|[^\n]+$", text)
 
 
-lines = split_lines(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+patch_lines = split_lines(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
 i = 0
-while i < len(lines):
-    if not lines[i].startswith("--- "):
+while i < len(patch_lines):
+    if not patch_lines[i].startswith("--- "):
         i += 1
         continue
-    old_name = lines[i][4:].rstrip("\n")
-    path = pathlib.Path(lines[i + 1][4:].rstrip("\n")[2:])
+    old_name = patch_lines[i][4:].rstrip("\n")
+    path = pathlib.Path(patch_lines[i + 1][4:].rstrip("\n")[2:])
     i += 2
     src = [] if old_name == "/dev/null" else split_lines(path.read_text(encoding="utf-8"))
     out, pos = [], 0
-    while i < len(lines) and lines[i].startswith("@@ "):
-        m = re.match(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", lines[i])
+    while i < len(patch_lines) and patch_lines[i].startswith("@@ "):
+        m = re.match(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", patch_lines[i])
         i += 1
         old_len = int(m.group(2) or 1)
         new_len = int(m.group(4) or 1)
         start = int(m.group(1)) - (0 if old_len == 0 else 1)
         old, new, last = [], [], None
-        while len(old) < old_len or len(new) < new_len or (i < len(lines) and lines[i].startswith("\\")):
-            tag, body = lines[i][0], lines[i][1:]
+        while len(old) < old_len or len(new) < new_len or (i < len(patch_lines) and patch_lines[i].startswith("\\")):
+            tag, body = patch_lines[i][0], patch_lines[i][1:]
             i += 1
             if tag == "\\":
                 for chunk in ((old, new) if last == " " else (old,) if last == "-" else (new,)):

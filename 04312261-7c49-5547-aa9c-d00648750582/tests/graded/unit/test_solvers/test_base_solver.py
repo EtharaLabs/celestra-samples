@@ -942,8 +942,10 @@ class TestBaseSolverSensitivityRestarts:
             _switched_decay(), t_eval, inputs=inputs, calculate_sensitivities=["k"]
         )
 
-        assert len(solution.sub_solutions) == 1
+        # One float is left after the switch: integrating across it and a last
+        # segment holding only that float both reach the end of t_eval
         np.testing.assert_array_equal(solution.t[[0, -1]], t_eval)
+        assert all(sub.t[0] > 0.3 or sub.t[-1] < 0.3 for sub in solution.sub_solutions[1:])
         t = solution.t
         t_start = t_eval[0]
         exact, dexact_dk = _switched_decay_solution(
@@ -1051,8 +1053,11 @@ class TestBaseSolverSensitivityRestarts:
             model, [0, 3], inputs=inputs, calculate_sensitivities=["k"]
         )
 
-        before, after = solution.sub_solutions
-        assert before.t[-1] < 1.0 and after.t[0] > t_second
+        # No segment straddles a switch, and the solve restarts after the second
+        subs = solution.sub_solutions
+        assert subs[0].t[-1] < 1.0 and subs[-1].t[0] > t_second
+        assert all(s.t[-1] < 1.0 or s.t[0] > 1.0 for s in subs)
+        assert all(s.t[-1] < t_second or s.t[0] > t_second for s in subs)
         t = solution.t
         exact, dexact_dk = _switched_decay_solution(t, inputs["k"], 1.0)
         np.testing.assert_allclose(
@@ -1238,7 +1243,7 @@ class TestBaseSolverSensitivityRestarts:
                 atol=1e-9,
             )
 
-        with pytest.raises(pybamm.SolverError):
+        with pytest.raises(pybamm.SolverError, match=r"must be positive"):
             solver.solve(model, [0, 3], inputs={"a": 2.0, "P": 0.0})
 
     @pytest.mark.parametrize("input_period", [False, True], ids=["constant", "input"])
@@ -1351,7 +1356,7 @@ class TestBaseSolverSensitivityRestarts:
 
     def test_modulo_with_time_dependent_period_raises(self):
         # The resets of t mod (1 + 0.1 t) are not multiples of its initial period
-        with pytest.raises(pybamm.SolverError):
+        with pytest.raises(pybamm.SolverError, match=r"depends only on input"):
             self._solver().solve(
                 _modulo_ramp(1 + 0.1 * pybamm.t), [0, 3], inputs={"a": 2.0}
             )
@@ -1486,14 +1491,9 @@ class TestBaseSolverSensitivityRestarts:
         next_solver = solver if same_solver else self._solver()
 
         # dv/db at the end of the first step is unknown, not dv/da
-        with pytest.raises(pybamm.SolverError, match=r"\bb\b"):
+        with pytest.raises(pybamm.SolverError, match=r"no sensitivities for \['b'\]"):
             next_solver.step(
-                solution,
-                model,
-                1.0,
-                inputs=inputs,
-                calculate_sensitivities=["b"],
-                save=False,
+                solution, model, 1.0, inputs=inputs, calculate_sensitivities=["b"]
             )
 
         assert model.calculate_sensitivities == ["a"]
@@ -1526,14 +1526,13 @@ class TestBaseSolverSensitivityRestarts:
             calculate_sensitivities=first_sensitivities,
         )
 
-        with pytest.raises(pybamm.SolverError, match=r"\bb\b"):
+        with pytest.raises(pybamm.SolverError, match=r"no sensitivities for \[.*'b'\]"):
             self._solver().step(
                 solution,
                 _independent_decays(),
                 1.0,
                 inputs=inputs,
                 calculate_sensitivities=True,
-                save=False,
             )
 
     def test_step_after_changing_sensitivities(self):

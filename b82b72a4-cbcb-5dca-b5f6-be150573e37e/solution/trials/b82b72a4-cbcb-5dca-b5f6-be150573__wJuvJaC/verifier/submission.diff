@@ -1,0 +1,460 @@
+--- a/sentry_sdk/integrations/boto3/_client.py
++++ b/sentry_sdk/integrations/boto3/_client.py
+@@ -3,8 +3,7 @@
+ 
+ from sentry_sdk.integrations import DidNotEnable
+ from sentry_sdk.integrations.boto3._instrumentation import (
+-    _sentry_after_call,
+-    _sentry_after_call_error,
++    _instrumented_api_call,
+     _sentry_before_sign,
+     _sentry_request_created,
+ )
+@@ -24,14 +23,21 @@
+     def sentry_patched_init(self: "BaseClient", *args: "Any", **kwargs: "Any") -> None:
+         orig_init(self, *args, **kwargs)
+         meta = self.meta
+-        service_id = meta.service_model.service_id
+-        meta.events.register(
+-            "request-created",
+-            partial(_sentry_request_created, service_id=service_id),
+-        )
++        meta.events.register("request-created", _sentry_request_created)
+         # run after other `before-sign` handlers, allowing it to see and preserve existing baggage.
+         meta.events.register_last("before-sign", _sentry_before_sign)
+-        meta.events.register("after-call", _sentry_after_call)
+-        meta.events.register("after-call-error", _sentry_after_call_error)
+ 
+     BaseClient.__init__ = sentry_patched_init  # type: ignore
++
++    orig_make_api_call = BaseClient._make_api_call
++
++    def sentry_patched_make_api_call(
++        self: "BaseClient", operation_name: str, *args: "Any", **kwargs: "Any"
++    ) -> "Any":
++        return _instrumented_api_call(
++            self.meta.service_model.service_id,
++            operation_name,
++            partial(orig_make_api_call, self, operation_name, *args, **kwargs),
++        )
++
++    BaseClient._make_api_call = sentry_patched_make_api_call  # type: ignore
+--- a/sentry_sdk/integrations/boto3/_instrumentation.py
++++ b/sentry_sdk/integrations/boto3/_instrumentation.py
+@@ -14,14 +14,17 @@
+     should_propagate_trace,
+ )
+ from sentry_sdk.utils import (
++    ContextVar,
+     capture_internal_exceptions,
+     parse_url,
+ )
+ 
+ if TYPE_CHECKING:
+-    from typing import Any, Dict, Optional, Type, Union
++    from typing import Any, Callable, Dict, List, Optional, Union
+ 
+     from botocore.model import ServiceId
++
++    ClientSpan = Union[Span, StreamedSpan]
+ 
+ 
+ try:
+@@ -31,80 +34,125 @@
+     raise DidNotEnable("botocore is not installed")
+ 
+ 
+-def _sentry_request_created(
+-    service_id: "ServiceId", request: "AWSRequest", operation_name: str, **kwargs: "Any"
+-) -> None:
+-
+-    description = "aws.%s.%s" % (service_id.hyphenize(), operation_name)
+-
+-    client = sentry_sdk.get_client()
+-    if client.get_integration(IDENTIFIER) is None:
+-        return
+-
++# The span of the client method call currently in progress, so that every request
++# botocore creates for that call (one per attempt) can be associated with it.
++_current_client_span = ContextVar("sentry_boto3_client_span", default=None)
++
++
++def _start_client_span(
++    client: "sentry_sdk.client.BaseClient",
++    service_id: "ServiceId",
++    operation_name: str,
++) -> "Optional[ClientSpan]":
++    name = "aws.%s.%s" % (service_id.hyphenize(), operation_name)
++
++    span: "ClientSpan"
++    if has_span_streaming_enabled(client.options):
++        if sentry_sdk.traces.get_current_span() is None:
++            return None
++
++        span = sentry_sdk.traces.start_span(
++            name=name,
++            attributes={
++                "sentry.op": OP.HTTP_CLIENT,
++                "sentry.origin": ORIGIN,
++                SPANDATA.RPC_METHOD: f"{service_id}/{operation_name}",
++            },
++            # the span is attached to and detached from the scope explicitly since it
++            # outlives the call when the response holds a `StreamingBody`.
++            active=False,
++        )
++    else:
++        span = sentry_sdk.start_span(
++            op=OP.HTTP_CLIENT,
++            name=name,
++            origin=ORIGIN,
++        )
++        span.set_tag("aws.service_id", service_id.hyphenize())
++        span.set_tag("aws.operation_name", operation_name)
++
++    return span
++
++
++def _activate_span(span: "ClientSpan") -> "Callable[[], None]":
++    """
++    Make `span` the current span on the scope, so that spans started while the client
++    call runs (e.g. the request span of the stdlib integration) become its children.
++
++    Returns a callable restoring the previously current span.
++    """
++    if isinstance(span, NoOpStreamedSpan):
++        # no-op spans attach to and detach from the scope on their own.
++        return lambda: None
++
++    scope = sentry_sdk.get_current_scope()
++
++    if isinstance(span, StreamedSpan):
++        previous_streamed_span = scope.streamed_span
++        scope.streamed_span = span
++
++        def restore_streamed_span() -> None:
++            scope.streamed_span = previous_streamed_span
++
++        return restore_streamed_span
++
++    previous_span = scope.span
++    scope.span = span
++
++    def restore_span() -> None:
++        scope.span = previous_span
++
++    return restore_span
++
++
++def _request_data(
++    client: "sentry_sdk.client.BaseClient", request: "AWSRequest"
++) -> "Dict[str, Any]":
+     parsed_url = None
+     if request.url is not None:
+         with capture_internal_exceptions():
+             parsed_url = parse_url(request.url, sanitize=False)
+ 
+-    breadcrumb: "dict[str, Any]" = {}
+-
+-    is_span_streaming_enabled = has_span_streaming_enabled(client.options)
+-    span: "Union[Span, StreamedSpan, None]" = None
+-    if is_span_streaming_enabled:
+-        url_attributes = get_url_attributes(client, parsed_url)
+-        breadcrumb.update(url_attributes)
+-
++    data: "Dict[str, Any]" = {}
++
++    if has_span_streaming_enabled(client.options):
++        data.update(get_url_attributes(client, parsed_url))
+         if request.method is not None:
+-            breadcrumb[SPANDATA.HTTP_REQUEST_METHOD] = request.method
+-
+-        if sentry_sdk.traces.get_current_span() is not None:
+-            span = sentry_sdk.traces.start_span(
+-                name=description,
+-                attributes={
+-                    "sentry.op": OP.HTTP_CLIENT,
+-                    "sentry.origin": ORIGIN,
+-                    SPANDATA.RPC_METHOD: f"{service_id}/{operation_name}",
+-                },
+-            )
+-            span.set_attributes(url_attributes)
+-
+-            if request.method is not None:
+-                span.set_attribute(SPANDATA.HTTP_REQUEST_METHOD, request.method)
+-    else:
+-        span = sentry_sdk.start_span(
+-            op=OP.HTTP_CLIENT,
+-            name=description,
+-            origin=ORIGIN,
+-        )
+-
+-        if parsed_url:
+-            span.set_data("aws.request.url", parsed_url.url)
+-            span.set_data(SPANDATA.HTTP_QUERY, parsed_url.query)
+-            span.set_data(SPANDATA.HTTP_FRAGMENT, parsed_url.fragment)
+-            breadcrumb.update(
+-                {
+-                    "aws.request.url": parsed_url.url,
+-                    SPANDATA.HTTP_QUERY: parsed_url.query,
+-                    SPANDATA.HTTP_FRAGMENT: parsed_url.fragment,
+-                }
+-            )
+-
+-        span.set_tag("aws.service_id", service_id.hyphenize())
+-        span.set_tag("aws.operation_name", operation_name)
+-        if request.method is not None:
+-            span.set_data(SPANDATA.HTTP_METHOD, request.method)
+-            breadcrumb[SPANDATA.HTTP_METHOD] = request.method
+-
+-        # We do it in order for subsequent http calls/retries be
+-        # attached to this span.
+-        span.__enter__()
+-
+-    add_http_breadcrumb(None, breadcrumb)
++            data[SPANDATA.HTTP_REQUEST_METHOD] = request.method
++
++        return data
++
++    if parsed_url:
++        data["aws.request.url"] = parsed_url.url
++        data[SPANDATA.HTTP_QUERY] = parsed_url.query
++        data[SPANDATA.HTTP_FRAGMENT] = parsed_url.fragment
++
++    if request.method is not None:
++        data[SPANDATA.HTTP_METHOD] = request.method
++
++    return data
++
++
++def _sentry_request_created(request: "AWSRequest", **kwargs: "Any") -> None:
++
++    client = sentry_sdk.get_client()
++    if client.get_integration(IDENTIFIER) is None:
++        return
++
++    span: "Optional[ClientSpan]" = _current_client_span.get(None)
++    data = _request_data(client, request)
+ 
+     if span is not None:
++        if isinstance(span, StreamedSpan):
++            span.set_attributes(data)
++        else:
++            span.update_data(data)
++
+         # request.context is an open-ended data-structure
+         # where we can add anything useful in request life cycle.
+         request.context["_sentrysdk_span"] = span
++
++    add_http_breadcrumb(None, data)
+ 
+ 
+ def _sentry_before_sign(
+@@ -163,7 +211,7 @@
+ 
+ 
+ def _finish_span(
+-    span: "Union[Span, StreamedSpan]",
++    span: "ClientSpan",
+     error: "Optional[BaseException]" = None,
+ ) -> None:
+     with capture_internal_exceptions():
+@@ -179,17 +227,30 @@
+             span.__exit__(type(error), error, error.__traceback__)
+ 
+ 
+-def _instrument_streaming_body(
+-    span: "Union[Span, StreamedSpan]", parsed: "Dict[str, Any]"
+-) -> bool:
++def _get_streaming_body(parsed: "Dict[str, Any]") -> "Optional[StreamingBody]":
++    """Return the response member holding the streamed payload, if there is one."""
++    for value in parsed.values():
++        if isinstance(value, StreamingBody):
++            return value
++
++    return None
++
++
++def _instrument_streaming_body(span: "ClientSpan", parsed: "Dict[str, Any]") -> bool:
++    """
++    Track the consumption of a streamed response body in a child span of the client
++    call's `span`, finishing both once the body is consumed.
++
++    Returns whether the response holds a streamed body.
++    """
+     if isinstance(span, NoOpStreamedSpan):
+         return False
+ 
+-    body = parsed.get("Body")
+-    if not isinstance(body, StreamingBody):
++    body = _get_streaming_body(parsed)
++    if body is None:
+         return False
+ 
+-    streaming_span: "Union[Span, StreamedSpan]"
++    streaming_span: "ClientSpan"
+     if isinstance(span, StreamedSpan):
+         streaming_span = sentry_sdk.traces.start_span(
+             name=span.name,
+@@ -212,7 +273,6 @@
+             origin=ORIGIN,
+         )
+ 
+-    orig_read = body.read
+     orig_close = body.close
+     raw_stream = body._raw_stream  # type: ignore[attr-defined]
+     orig_raw_close = raw_stream.close
+@@ -226,6 +286,7 @@
+ 
+         finished = True
+         _finish_span(streaming_span, error)
++        _finish_span(span, error)
+ 
+     def content_length_reached() -> bool:
+         content_length = getattr(body, "_content_length", None)
+@@ -236,26 +297,48 @@
+             and amount_read >= int(content_length)
+         )
+ 
+-    def sentry_streaming_body_read(*args: "Any", **kwargs: "Any") -> bytes:
+-        nonlocal read_in_progress
+-        read_in_progress = True
+-        try:
+-            read_return_value = orig_read(*args, **kwargs)
+-            with capture_internal_exceptions():
+-                amount_of_bytes_requested = args[0] if args else kwargs.get("amt")
+-                if (
+-                    amount_of_bytes_requested is None
+-                    or amount_of_bytes_requested < 0
+-                    or (amount_of_bytes_requested > 0 and not read_return_value)
+-                    or content_length_reached()
+-                ):
+-                    finish_span()
+-            return read_return_value
+-        except BaseException as error:
+-            finish_span(error)
+-            raise
+-        finally:
+-            read_in_progress = False
++    def instrument_read_method(
++        orig_read: "Callable[..., Any]", stream_consumed: "Callable[..., bool]"
++    ) -> "Callable[..., Any]":
++        """
++        Wrap a reading method of the body, finishing the spans once the method's
++        return value tells that the whole body has been read.
++        """
++
++        def sentry_streaming_body_read(*args: "Any", **kwargs: "Any") -> "Any":
++            nonlocal read_in_progress
++            read_in_progress = True
++            try:
++                read_return_value = orig_read(*args, **kwargs)
++                with capture_internal_exceptions():
++                    if (
++                        stream_consumed(read_return_value, *args, **kwargs)
++                        or content_length_reached()
++                    ):
++                        finish_span()
++                return read_return_value
++            except BaseException as error:
++                finish_span(error)
++                raise
++            finally:
++                read_in_progress = False
++
++        return sentry_streaming_body_read
++
++    def read_consumed_stream(chunk: bytes, amt: "Optional[int]" = None) -> bool:
++        return amt is None or amt < 0 or (amt > 0 and not chunk)
++
++    def readinto_consumed_stream(amount_read: int, b: "Any") -> bool:
++        return len(b) > 0 and not amount_read
++
++    def readlines_consumed_stream(lines: "List[bytes]") -> bool:
++        return True
++
++    stream_consumed_checks: "Dict[str, Callable[..., bool]]" = {
++        "read": read_consumed_stream,
++        "readinto": readinto_consumed_stream,
++        "readlines": readlines_consumed_stream,
++    }
+ 
+     def sentry_streaming_body_close(*args: "Any", **kwargs: "Any") -> None:
+         try:
+@@ -278,7 +361,11 @@
+         # StreamingBody.__exit__ closes `_raw_stream` directly, bypassing
+         # StreamingBody.close(), so both levels need to be instrumented.
+         raw_stream.close = sentry_raw_stream_close
+-        body.read = sentry_streaming_body_read  # type: ignore
++        for method_name, stream_consumed in stream_consumed_checks.items():
++            orig_read = getattr(body, method_name)
++            setattr(
++                body, method_name, instrument_read_method(orig_read, stream_consumed)
++            )
+         body.close = sentry_streaming_body_close  # type: ignore
+     except Exception:
+         finish_span()
+@@ -287,28 +374,41 @@
+     return True
+ 
+ 
+-def _sentry_after_call(
+-    context: "Dict[str, Any]", parsed: "Dict[str, Any]", **kwargs: "Any"
+-) -> None:
+-    span: "Optional[Union[Span, StreamedSpan]]" = context.pop("_sentrysdk_span", None)
+-
+-    # Span could be absent if the integration is disabled.
++def _instrumented_api_call(
++    service_id: "ServiceId",
++    operation_name: str,
++    make_api_call: "Callable[[], Any]",
++) -> "Any":
++    """
++    Record one client method call in a single span, covering every request botocore
++    makes for it and, if the response holds a streamed body, its consumption.
++    """
++    client = sentry_sdk.get_client()
++    if client.get_integration(IDENTIFIER) is None:
++        return make_api_call()
++
++    span = _start_client_span(client, service_id, operation_name)
+     if span is None:
+-        return
+-
+-    span.__exit__(None, None, None)
+-
++        return make_api_call()
++
++    deactivate_span = _activate_span(span)
++    token = _current_client_span.set(span)
++    try:
++        parsed = make_api_call()
++    except BaseException as error:
++        deactivate_span()
++        _finish_span(span, error)
++        raise
++    finally:
++        _current_client_span.reset(token)
++
++    deactivate_span()
++
++    body_is_streamed = False
+     with capture_internal_exceptions():
+-        _instrument_streaming_body(span, parsed)
+-
+-
+-def _sentry_after_call_error(
+-    context: "Dict[str, Any]", exception: "Type[BaseException]", **kwargs: "Any"
+-) -> None:
+-    span: "Optional[Union[Span, StreamedSpan]]" = context.pop("_sentrysdk_span", None)
+-
+-    # Span could be absent if the integration is disabled.
+-    if span is None:
+-        return
+-
+-    span.__exit__(type(exception), exception, None)
++        body_is_streamed = _instrument_streaming_body(span, parsed)
++
++    if not body_is_streamed:
++        _finish_span(span)
++
++    return parsed

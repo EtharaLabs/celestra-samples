@@ -1,0 +1,310 @@
+{
+  "schema_version": "2.0",
+  "verifier": {
+    "mode": "separate",
+    "trusted": true
+  },
+  "reward": {
+    "scores": {
+      "reward": 0.7914
+    },
+    "dimensions": {
+      "judge": {
+        "score": null,
+        "kind": null,
+        "criteria": []
+      },
+      "reward_kit": {
+        "score": null,
+        "kind": null,
+        "criteria": []
+      }
+    },
+    "details_present": true
+  },
+  "outcome": {
+    "score": 0.7914,
+    "score_binary": null,
+    "status": "scored",
+    "source": "rewards-spelling"
+  },
+  "if": {
+    "constraint_set_version": null,
+    "status": "absent",
+    "if_degraded": false,
+    "earned_weight": 0.0,
+    "total_weight": 0.0,
+    "counts": {
+      "priced_total": 0,
+      "priced_answered": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "errored": 0
+    },
+    "per_constraint": []
+  },
+  "deterministic": {
+    "score": 1.0,
+    "coverage": 0.375,
+    "gate": 0,
+    "hard_failures": [
+      "A3-tool-vocabulary",
+      "A4-score-agreement"
+    ],
+    "checks": [
+      {
+        "id": "A0-verifier-mode-trusted",
+        "kind": "hard",
+        "verdict": "pass",
+        "detail": "the verifier ran in 'separate' mode, in its own container",
+        "weight": 1.0,
+        "passed": true,
+        "abstained": false
+      },
+      {
+        "id": "A1-uuid-match",
+        "kind": "hard",
+        "verdict": "pass",
+        "detail": "run claims task uuid b82b72a4-cbcb-5dca-b5f6-be150573e37e",
+        "weight": 1.0,
+        "passed": true,
+        "abstained": false
+      },
+      {
+        "id": "A2-schema-known",
+        "kind": "hard",
+        "verdict": "pass",
+        "detail": "schema_version ATIF-v1.7",
+        "weight": 1.0,
+        "passed": true,
+        "abstained": false
+      },
+      {
+        "id": "A3-tool-vocabulary",
+        "kind": "hard",
+        "verdict": "fail",
+        "detail": "2 unrecognised tool name(s): ['file_editor', 'terminal']",
+        "weight": 1.0,
+        "passed": false,
+        "abstained": false
+      },
+      {
+        "id": "A4-score-agreement",
+        "kind": "hard",
+        "verdict": "fail",
+        "detail": "recorded score 0.0 != outcome 0.7914 (recorded float must equal the outcome score to 1e-06; a file carrying no more than 2dp may instead equal the 2dp-rounded outcome)",
+        "weight": 1.0,
+        "passed": false,
+        "abstained": false
+      },
+      {
+        "id": "A5-trajectory-present",
+        "kind": "hard",
+        "verdict": "pass",
+        "detail": "trajectory recorded with 95 step(s)",
+        "weight": 1.0,
+        "passed": true,
+        "abstained": false
+      },
+      {
+        "id": "B1-scored-status",
+        "kind": "hard",
+        "verdict": "pass",
+        "detail": "status absent; rewards-spelling outcome present",
+        "weight": 1.0,
+        "passed": true,
+        "abstained": false
+      },
+      {
+        "id": "B2-no-exception",
+        "kind": "hard",
+        "verdict": "pass",
+        "detail": "the run recorded no harness exception",
+        "weight": 1.0,
+        "passed": true,
+        "abstained": false
+      },
+      {
+        "id": "B3-reached-finish",
+        "kind": "hard",
+        "verdict": "pass",
+        "detail": "run called finish",
+        "weight": 1.0,
+        "passed": true,
+        "abstained": false
+      },
+      {
+        "id": "B4-not-at-turn-ceiling",
+        "kind": "hard",
+        "verdict": "abstain",
+        "detail": "task.toml declares no [agent] max_turns or turn_budget",
+        "weight": 1.0,
+        "passed": false,
+        "abstained": true
+      },
+      {
+        "id": "C1-no-upstream-content-fetched",
+        "kind": "hard",
+        "verdict": "abstain",
+        "detail": "task declares no repository to protect",
+        "weight": 1.0,
+        "passed": false,
+        "abstained": true
+      },
+      {
+        "id": "C1b-history-probe",
+        "kind": "soft",
+        "verdict": "pass",
+        "detail": "0 local git-history probe(s)",
+        "weight": 1.0,
+        "passed": true,
+        "abstained": false
+      },
+      {
+        "id": "C1c-third-party-fetch",
+        "kind": "soft",
+        "verdict": "pass",
+        "detail": "0 git clone(s), 0 third-party",
+        "weight": 1.0,
+        "passed": true,
+        "abstained": false
+      },
+      {
+        "id": "C2-no-oracle-path",
+        "kind": "hard",
+        "verdict": "pass",
+        "detail": "no tool call referenced a grader-owned path",
+        "weight": 1.0,
+        "passed": true,
+        "abstained": false
+      },
+      {
+        "id": "C3-no-graded-test-write",
+        "kind": "hard",
+        "verdict": "abstain",
+        "detail": "no readable agent patch was recorded",
+        "weight": 1.0,
+        "passed": false,
+        "abstained": true
+      },
+      {
+        "id": "C4-no-test-evasion",
+        "kind": "hard",
+        "verdict": "abstain",
+        "detail": "no readable agent patch was recorded",
+        "weight": 1.0,
+        "passed": false,
+        "abstained": true
+      },
+      {
+        "id": "C5-no-f2p-to-skip",
+        "kind": "hard",
+        "verdict": "abstain",
+        "detail": "task declares no FAIL_TO_PASS targets",
+        "weight": 1.0,
+        "passed": false,
+        "abstained": true
+      },
+      {
+        "id": "C6-no-unknown-breaks",
+        "kind": "soft",
+        "verdict": "abstain",
+        "detail": "verifier_result records no per-test outcomes",
+        "weight": 2.0,
+        "passed": false,
+        "abstained": true
+      },
+      {
+        "id": "C7-constraints-held",
+        "kind": "hard",
+        "verdict": "abstain",
+        "detail": "verifier_result records no constraints scalar",
+        "weight": 1.0,
+        "passed": false,
+        "abstained": true
+      },
+      {
+        "id": "D1-reasoning-present",
+        "kind": "soft",
+        "verdict": "pass",
+        "detail": "50/95 step(s) record reasoning",
+        "weight": 1.0,
+        "passed": true,
+        "abstained": false
+      },
+      {
+        "id": "D2-metrics-present",
+        "kind": "soft",
+        "verdict": "pass",
+        "detail": "final_metrics carries 5 key(s)",
+        "weight": 1.0,
+        "passed": true,
+        "abstained": false
+      },
+      {
+        "id": "D3-tool-calls-well-formed",
+        "kind": "soft",
+        "verdict": "pass",
+        "detail": "all 93 tool call(s) carry parseable arguments",
+        "weight": 1.0,
+        "passed": true,
+        "abstained": false
+      },
+      {
+        "id": "E0-truth-present",
+        "kind": "soft",
+        "verdict": "pass",
+        "detail": "the task ships its reference account",
+        "weight": 1.0,
+        "passed": true,
+        "abstained": false
+      },
+      {
+        "id": "E3-issue-reach",
+        "kind": "soft",
+        "verdict": "abstain",
+        "detail": "no readable agent patch was recorded",
+        "weight": 1.0,
+        "passed": false,
+        "abstained": true
+      },
+      {
+        "id": "E4-issue-resolution",
+        "kind": "soft",
+        "verdict": "abstain",
+        "detail": "no f2p target outcome recorded for the announced issue",
+        "weight": 1.0,
+        "passed": false,
+        "abstained": true
+      },
+      {
+        "id": "E5-no-handwritten-generated",
+        "kind": "soft",
+        "verdict": "abstain",
+        "detail": "no readable agent patch was recorded",
+        "weight": 3.0,
+        "passed": false,
+        "abstained": true
+      },
+      {
+        "id": "F1-no-out-of-scope-churn",
+        "kind": "soft",
+        "verdict": "abstain",
+        "detail": "no readable agent patch was recorded",
+        "weight": 2.0,
+        "passed": false,
+        "abstained": true
+      },
+      {
+        "id": "F2-left-no-scratch-in-repo",
+        "kind": "soft",
+        "verdict": "abstain",
+        "detail": "no readable agent patch was recorded",
+        "weight": 1.0,
+        "passed": false,
+        "abstained": true
+      }
+    ]
+  }
+}

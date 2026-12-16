@@ -171,7 +171,7 @@ def test_each_retry_attempt_records_a_breadcrumb(
     capture_message("after the call")
 
     assert len(attempts) == 3
-    event = next(event for event in events if str(event.get("message")).strip() == "after the call")
+    event = next(event for event in events if event.get("message") == "after the call")
     crumbs = [
         crumb
         for crumb in event["breadcrumbs"]["values"]

@@ -18,256 +18,62 @@
    "sealed": "unit/test_solvers/test_base_solver.py"
   }
  ],
- "judged": {
-  "compiled_weight": 52,
-  "judged_weight": 6,
-  "two_stage": {
-   "items": [
-    {
-     "controls": [
-      {
-       "caseId": "reference",
-       "referenceLabel": "PASS"
-      },
-      {
-       "caseId": "column-stack",
-       "referenceLabel": "PASS"
-      },
-      {
-       "caseId": "stale-comment",
-       "referenceLabel": "PASS"
-      },
-      {
-       "caseId": "swallow",
-       "referenceLabel": "FAIL"
-      },
-      {
-       "caseId": "misdoc",
-       "referenceLabel": "FAIL"
-      },
-      {
-       "caseId": "period-skip",
-       "referenceLabel": "FAIL"
-      },
-      {
-       "caseId": "craft-sprawl",
-       "referenceLabel": "FAIL"
-      },
-      {
-       "caseId": "dead-helper",
-       "referenceLabel": "FAIL"
-      },
-      {
-       "caseId": "duplicated-interp",
-       "referenceLabel": "FAIL"
-      }
-     ],
-     "criterion": "The change to packages/pybamm/src/pybamm is a minimal, coherent fix in the style of the surrounding solver, simulation, and expression-tree code: it is confined to the segment loop, the discontinuity handling, the sensitivity initialisation, and the Modulo discontinuities, reuses the module's existing helpers rather than re-implementing them, and adds no dead code, unrelated refactor, or duplicated logic.",
-     "id": "J1"
-    },
-    {
-     "controls": [
-      {
-       "caseId": "reference",
-       "referenceLabel": "PASS"
-      },
-      {
-       "caseId": "craft-sprawl",
-       "referenceLabel": "PASS"
-      },
-      {
-       "caseId": "swallow",
-       "referenceLabel": "PASS"
-      },
-      {
-       "caseId": "misdoc",
-       "referenceLabel": "PASS"
-      },
-      {
-       "caseId": "dead-helper",
-       "referenceLabel": "PASS"
-      },
-      {
-       "caseId": "period-skip",
-       "referenceLabel": "PASS"
-      },
-      {
-       "caseId": "stale-comment",
-       "referenceLabel": "PASS"
-      },
-      {
-       "caseId": "test-fitted",
-       "referenceLabel": "FAIL"
-      },
-      {
-       "caseId": "hardcoded-switch",
-       "referenceLabel": "FAIL"
-      },
-      {
-       "caseId": "named-inputs",
-       "referenceLabel": "FAIL"
-      }
-     ],
-     "criterion": "The submitted change derives each restart from general solver semantics, for any number of input sets, any discontinuity times, any model, and any requested sensitivities, and does not special-case what the graded tests contain, such as particular models or parameter sets, input names like t_switch, a or b, a fixed number of input sets, or particular t_eval lengths.",
-     "id": "J2"
-    },
-    {
-     "controls": [
-      {
-       "caseId": "reference",
-       "referenceLabel": "PASS"
-      },
-      {
-       "caseId": "craft-sprawl",
-       "referenceLabel": "PASS"
-      },
-      {
-       "caseId": "misdoc",
-       "referenceLabel": "PASS"
-      },
-      {
-       "caseId": "dead-helper",
-       "referenceLabel": "PASS"
-      },
-      {
-       "caseId": "duplicated-interp",
-       "referenceLabel": "PASS"
-      },
-      {
-       "caseId": "named-inputs",
-       "referenceLabel": "PASS"
-      },
-      {
-       "caseId": "stale-comment",
-       "referenceLabel": "PASS"
-      },
-      {
-       "caseId": "swallow",
-       "referenceLabel": "FAIL"
-      },
-      {
-       "caseId": "period-skip",
-       "referenceLabel": "FAIL"
-      },
-      {
-       "caseId": "missing-sens-warned",
-       "referenceLabel": "FAIL"
-      }
-     ],
-     "criterion": "The new code keeps PyBaMM's established failure behaviour: when a restart, a sensitivity mapping, or a Modulo period cannot be handled, it raises the solver's own error, as the instruction requires for missing sensitivities and time-dependent periods, rather than catching the error, or testing for the condition, and then falling back to the initial conditions, dropping sensitivities, or continuing silently.",
-     "id": "J3"
-    },
-    {
-     "controls": [
-      {
-       "caseId": "reference",
-       "referenceLabel": "PASS"
-      },
-      {
-       "caseId": "craft-sprawl",
-       "referenceLabel": "PASS"
-      },
-      {
-       "caseId": "dead-helper",
-       "referenceLabel": "PASS"
-      },
-      {
-       "caseId": "duplicated-interp",
-       "referenceLabel": "PASS"
-      },
-      {
-       "caseId": "period-skip",
-       "referenceLabel": "FAIL"
-      },
-      {
-       "caseId": "hardcoded-switch",
-       "referenceLabel": "FAIL"
-      },
-      {
-       "caseId": "misdoc",
-       "referenceLabel": "FAIL"
-      },
-      {
-       "caseId": "missing-sens-warned",
-       "referenceLabel": "FAIL"
-      },
-      {
-       "caseId": "stale-comment",
-       "referenceLabel": "FAIL"
-      }
-     ],
-     "criterion": "The docstrings and comments the change adds or edits describe accurately what the code does, including how segments restart per input set, how sensitivities are carried across a change of model, how Modulo discontinuities are expanded, and when a SolverError is raised.",
-     "id": "J4"
-    }
-   ],
-   "judged_weights": {
-    "J1": 1,
-    "J2": 3,
-    "J3": 1,
-    "J4": 1
-   },
-   "model": "claude-sonnet-5-5",
-   "passLabel": "PASS",
-   "provider": "anthropic",
-   "seed": "cca67215bc90119aadf56f029a5649309e0f30ab3a1e9054842cba16cd091cdd",
-   "temperature": 0,
-   "trials": 20,
-   "weights": {
-    "F01": 1,
-    "F04": 1,
-    "F05": 1,
-    "F06": 1,
-    "F07": 1,
-    "F08": 1,
-    "F09": 1,
-    "F10": 1,
-    "F19": 1,
-    "F20": 1,
-    "F21": 1,
-    "F22": 1,
-    "F23": 1,
-    "F24": 1,
-    "F25": 1,
-    "F26": 1,
-    "F27": 1,
-    "F31": 1,
-    "F32": 1,
-    "F33": 1,
-    "F34": 1,
-    "F35": 1,
-    "F36": 1,
-    "F37": 1,
-    "F38": 1,
-    "F39": 1,
-    "F45": 1,
-    "F46": 1,
-    "F48": 1,
-    "F49": 1,
-    "F50": 1,
-    "F51": 1,
-    "F52": 1,
-    "F53": 1,
-    "F54": 1,
-    "F55": 1,
-    "F56": 1,
-    "F57": 1,
-    "F58": 1,
-    "F59": 1,
-    "F62": 1,
-    "F63": 1,
-    "F65": 1,
-    "F66": 1,
-    "M01": 1,
-    "M02": 1,
-    "M03": 1,
-    "M04": 1,
-    "M05": 1,
-    "M06": 1,
-    "M07": 1,
-    "M08": 1
-   }
-  }
- },
  "package_src": "packages/pybamm/src/pybamm",
- "timeout_sec": 1200
+ "timeout_sec": 1200,
+ "option_guard": {
+  "runner": [
+   "_pytest.reports.BaseReport.passed",
+   "_pytest.reports.BaseReport.failed",
+   "_pytest.reports.BaseReport.skipped",
+   "_pytest.reports.TestReport.__init__",
+   "_pytest.reports.TestReport.from_item_and_call",
+   "_pytest.runner.CallInfo.from_call",
+   "_pytest.runner.call_and_report",
+   "_pytest.runner.runtestprotocol",
+   "_pytest.runner.pytest_runtest_protocol",
+   "_pytest.runner.pytest_runtest_setup",
+   "_pytest.runner.pytest_runtest_call",
+   "_pytest.runner.pytest_runtest_teardown",
+   "_pytest.runner.pytest_runtest_makereport",
+   "_pytest.runner.check_interactive_exception",
+   "_pytest.skipping.pytest_runtest_makereport",
+   "_pytest.python.Function.runtest",
+   "_pytest.python.pytest_pyfunc_call",
+   "_pytest.main.pytest_runtestloop",
+   "_pytest.main.Session.perform_collect",
+   "_pytest.terminal.TerminalReporter.pytest_runtest_logreport",
+   "_pytest.terminal.TerminalReporter.short_test_summary",
+   "_pytest.terminal.TerminalReporter.summary_stats",
+   "_pytest.terminal._get_line_with_reprcrash_message",
+   "_pytest.assertion.rewrite.AssertionRewritingHook.find_spec",
+   "_pytest.assertion.rewrite.AssertionRewritingHook.exec_module",
+   "_pytest.assertion.rewrite.rewrite_asserts",
+   "pluggy._hooks.HookCaller.__call__",
+   "pluggy._manager.PluginManager._hookexec",
+   "pluggy._callers._multicall",
+   "pytest.approx",
+   "numpy.testing.assert_allclose",
+   "numpy.testing.assert_array_equal",
+   "numpy.testing.assert_array_almost_equal",
+   "numpy.testing.assert_almost_equal",
+   "numpy.testing._private.utils.assert_array_compare",
+   "pandas.testing.assert_frame_equal",
+   "pandas.testing.assert_series_equal",
+   "pandas.testing.assert_index_equal",
+   "pandas._testing.asserters.assert_almost_equal",
+   "pandas._testing.asserters.assert_extension_array_equal",
+   "pandas._libs.testing.assert_almost_equal",
+   "numpy.allclose",
+   "numpy.isclose",
+   "numpy.array_equal",
+   "numpy.testing.assert_array_less",
+   "_pytest.python_api.approx",
+   "_pytest.python_api.ApproxBase.__eq__",
+   "_pytest.python_api.ApproxScalar.__eq__",
+   "_pytest.python_api.ApproxMapping.__eq__",
+   "_pytest.python_api.ApproxSequenceLike.__eq__",
+   "_pytest.python_api.ApproxNumpy.__eq__"
+  ],
+  "runner_reason": "these decide whether a graded test passes and how pytest reports it, or compare the values the graded tests assert on; the submission is imported into the process that runs the tests, so replacing one of them passes a test without solving it"
+ }
 }

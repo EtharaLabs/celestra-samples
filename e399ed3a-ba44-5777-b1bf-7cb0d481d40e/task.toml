@@ -8,22 +8,33 @@ name = "ethara/e399ed3a-ba44-5777-b1bf-7cb0d481d40e"
 version = "1.0.0"
 description = "Make fontTools decompile, dump to TTX, read from TTX and compile classic AAT mort tables with rearrangement, contextual, ligature and insertion subtables, in the classic encoding and the morx object model, leaving morx and non-contextual mort unchanged."
 authors = [{ name = "mumukshu.panchal", email = "mumukshu.panchal@ethara.ai" }]
-keywords = ["fonttools", "aat", "mort", "morx", "opentype", "binary-format", "crossrepo", "python"]
+keywords = ["fonttools", "aat", "mort", "morx", "opentype", "binary-format", "domainfix", "python"]
 
 [metadata]
+harbor_release = "0.24.0"
 null_floor = 0.0
 discrimination_weight = 0.5
 platforms = ["linux/amd64", "linux/arm64"]
 
 [verifier]
 timeout_sec = 1800
-network_mode = "no-network"
+network_mode = "allowlist"
+allowed_hosts = ["api.openai.com"]
 environment_mode = "separate"
-# test.sh starts as root only to make the submission readable, then grades as uid 10001.
+# test.sh starts as root: it makes the submission readable, runs the tests as uid 10001
+# without the judge variables, then scores the run and calls the judge as root.
 user = "root"
 
+[verifier.env]
+OPENAI_API_KEY = "${OPENAI_API_KEY:-}"
+OPENAI_BASE_URL = "${OPENAI_BASE_URL:-https://api.openai.com/v1}"
+LITELLM_LOCAL_MODEL_COST_MAP = "True"
+
 [verifier.environment]
-network_mode = "no-network"
+docker_image = "426628337772.dkr.ecr.ap-south-1.amazonaws.com/envora:e399ed3a-verifier@sha256:1caffaa11f040a1444f30aeeecc54365d7553ebcd9a18cabb9714fad8a486cb1"
+resolved_image_digest = "sha256:1caffaa11f040a1444f30aeeecc54365d7553ebcd9a18cabb9714fad8a486cb1"
+network_mode = "allowlist"
+allowed_hosts = ["api.openai.com"]
 build_timeout_sec = 1800
 cpus = 2
 memory_mb = 4096
@@ -36,6 +47,8 @@ network_mode = "no-network"
 user = "10001"
 
 [environment]
+docker_image = "426628337772.dkr.ecr.ap-south-1.amazonaws.com/envora:e399ed3a-env@sha256:82f0a3f468f924e3543439357175351287ad8d054e5c023c891be7834e3476d9"
+resolved_image_digest = "sha256:82f0a3f468f924e3543439357175351287ad8d054e5c023c891be7834e3476d9"
 network_mode = "no-network"
 build_timeout_sec = 1800
 cpus = 4

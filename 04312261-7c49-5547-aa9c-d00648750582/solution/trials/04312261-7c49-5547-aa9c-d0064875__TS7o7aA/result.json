@@ -1,0 +1,159 @@
+{
+  "id": "a0c75f0e-07b1-4ef3-8e6e-a57fc6e87d3e",
+  "task_name": "ethara/04312261-7c49-5547-aa9c-d00648750582",
+  "trial_name": "04312261-7c49-5547-aa9c-d0064875__TS7o7aA",
+  "trial_uri": "file:///Users/admin/Desktop/Envora-3/envora-harness-1/output/2026-12-14__10-08-34/04312261-7c49-5547-aa9c-d0064875__TS7o7aA",
+  "task_id": {
+    "path": "/var/folders/09/7xtj1wxn4h9dwfbq9qzxqt5c0000gn/T/harbor_task.6wljm_78/04312261-7c49-5547-aa9c-d00648750582"
+  },
+  "source": null,
+  "task_checksum": "2711a2bda25d06abf843b6221dd549e5b70dfdaab1c59277412ea466549767de",
+  "config": {
+    "task": {
+      "path": "/var/folders/09/7xtj1wxn4h9dwfbq9qzxqt5c0000gn/T/harbor_task.6wljm_78/04312261-7c49-5547-aa9c-d00648750582",
+      "git_url": null,
+      "git_commit_id": null,
+      "name": null,
+      "ref": null,
+      "overwrite": false,
+      "download_dir": null,
+      "source": null
+    },
+    "trial_name": "04312261-7c49-5547-aa9c-d0064875__TS7o7aA",
+    "trials_dir": "/Users/admin/Desktop/Envora-3/envora-harness-1/output/2026-12-14__10-08-34",
+    "install_only": false,
+    "timeout_multiplier": 1.0,
+    "agent_timeout_multiplier": null,
+    "verifier_timeout_multiplier": null,
+    "agent_setup_timeout_multiplier": null,
+    "environment_build_timeout_multiplier": 4.0,
+    "agent": {
+      "name": "crossrepo_harness.adapters.reasoning_openhands_sdk:ReasoningOpenHandsSDK",
+      "import_path": null,
+      "model_name": "anthropic/claude-opus-5",
+      "base_url": null,
+      "model_api_key_name": null,
+      "model_api_format": null,
+      "skip_model_parsing": false,
+      "n_concurrent": null,
+      "concurrency_group": null,
+      "skills": [],
+      "override_timeout_sec": null,
+      "override_setup_timeout_sec": null,
+      "max_timeout_sec": null,
+      "resume_trajectory": false,
+      "load_trajectory": null,
+      "extra_allowed_hosts": [
+        "cc-bridge-internal"
+      ],
+      "kwargs": {
+        "config": {
+          "log_completions": true,
+          "log_completions_folder": "/logs/agent/completions"
+        }
+      },
+      "env": {
+        "LLM_BASE_URL": "http://cc-bridge-internal:8765",
+        "LLM_API_KEY": "kaij****tub",
+        "LLM_DROP_PARAMS": "true"
+      },
+      "mcp_servers": []
+    },
+    "user_agent": null,
+    "environment": {
+      "type": "docker",
+      "import_path": null,
+      "force_build": true,
+      "delete": false,
+      "stream": false,
+      "cpu_enforcement_policy": "auto",
+      "memory_enforcement_policy": "auto",
+      "override_cpus": null,
+      "override_memory_mb": null,
+      "override_storage_mb": null,
+      "override_gpus": null,
+      "override_tpu": null,
+      "mounts": null,
+      "extra_docker_compose": [],
+      "kwargs": {},
+      "extra_allowed_hosts": []
+    },
+    "verifier": {
+      "override_timeout_sec": null,
+      "max_timeout_sec": null,
+      "env": {
+        "JUDGE_PROVIDER": "openai",
+        "JUDGE_MODEL": "gpt-6.1-sol",
+        "REWARDKIT_JUDGE": "openai/gpt-6.1-sol",
+        "CLAUDE_CODE_OAUTH_TOKEN": "",
+        "OPENAI_BASE_URL": "http://host.docker.internal:8790/v1",
+        "OPENAI_API_KEY": "7b6e****a45"
+      },
+      "disable": false
+    },
+    "artifacts": [],
+    "extra_instruction_paths": [],
+    "extra_instructions": [],
+    "job_id": "a371dc4c-76ec-4b28-a11b-15ae9f23b6e0",
+    "source_trial": null
+  },
+  "agent_info": {
+    "name": "openhands-sdk",
+    "version": "1.58.2",
+    "model_info": {
+      "name": "claude-opus-5",
+      "provider": "anthropic"
+    }
+  },
+  "agent_result": {
+    "n_input_tokens": 47347450,
+    "n_cache_tokens": 46008413,
+    "n_output_tokens": 198575,
+    "cost_usd": 36.337067750000024,
+    "model_usage": null,
+    "rollout_details": null,
+    "metadata": null
+  },
+  "verifier_result": {
+    "rewards": {
+      "reward": 0.08
+    },
+    "assay": {
+      "score_deterministic": 1.0,
+      "gate": 0,
+      "if_score": null,
+      "if_status": "absent",
+      "verifier_mode": "separate",
+      "verifier_trusted": true
+    }
+  },
+  "verifier_environment_mode": "separate",
+  "exception_info": null,
+  "started_at": "2026-12-14T04:38:38.905569Z",
+  "finished_at": "2026-12-14T06:06:47.561731Z",
+  "environment_setup": {
+    "started_at": "2026-12-14T04:38:39.100257Z",
+    "finished_at": "2026-12-14T04:38:53.432264Z"
+  },
+  "agent_setup": {
+    "started_at": "2026-12-14T04:38:53.432586Z",
+    "finished_at": "2026-12-14T04:39:25.919889Z"
+  },
+  "agent_execution": {
+    "started_at": "2026-12-14T04:39:25.923978Z",
+    "finished_at": "2026-12-14T06:03:32.273407Z"
+  },
+  "verifier": {
+    "started_at": "2026-12-14T06:04:14.352946Z",
+    "finished_at": "2026-12-14T06:06:47.561585Z"
+  },
+  "step_results": null,
+  "assay": {
+    "score_deterministic": 1.0,
+    "gate": 0,
+    "if_score": null,
+    "if_status": "absent",
+    "verifier_mode": "separate",
+    "verifier_trusted": true
+  }
+}

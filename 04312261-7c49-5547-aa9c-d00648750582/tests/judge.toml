@@ -1,13 +1,20 @@
-# GENERATED SECTION. DO NOT HAND-EDIT.
-
+# The judge settings and how its questions combine; the [[criterion]] tables below are the questions.
 [judge]
-judge = "anthropic/claude-sonnet-5-5"
-files = ["/logs/verifier/submission.diff"]
-reference = "/tests/reference.diff"
+judge = "openai/gpt-6.1-sol"
+mode = "individual"                     # one question per call
+samples = 3                             # median of 3 verdicts per question
+reasoning_effort = "high"               # as Scout
+files = ["submission.diff"]             # the package diff, which score.py copies into the folder Reward Kit runs in
+prompt_template = "judge/prompt.md"     # relative to the folder Reward Kit scans
+
+[scoring]
+aggregation = "weighted-mean"
+
+# GENERATED SECTION. DO NOT HAND-EDIT.
 
 [[criterion]]
 id = "J1"
-description = "The change to packages/pybamm/src/pybamm is a minimal, coherent fix in the style of the surrounding solver, simulation, and expression-tree code: it is confined to the segment loop, the discontinuity handling, the sensitivity initialisation, and the Modulo discontinuities, reuses the module's existing helpers rather than re-implementing them, and adds no dead code, unrelated refactor, or duplicated logic."
+description = "The change to packages/pybamm/src/pybamm is a coherent fix in the style of the surrounding solver, simulation, and expression-tree code that reuses the module's existing helpers rather than re-implementing them, and does not rewrite unrelated logic or change behaviour that must stay as it is: Simulation's two experiment model modes, experiment_model_mode=\"legacy\" and \"unified\", with the same results; the unified experiment's step input names, such as \"Experiment step index\", \"Experiment step value\" and \"start time\"; experiment termination reasons, such as \"experiment time limit reached\", and step messages, such as \"Step time must be >0\"; variable names, such as \"Minimum voltage [V]\"; the domain names expression-tree objects accept; the on_extrapolation settings a solver accepts, such as \"ignore\"; and BaseSolver._get_discontinuity_start_end_indices(model, y0, inputs, t_eval), with that signature and its (start_indices, end_indices, t_eval) return value."
 type = "binary"
 weight = 1
 negate = false
@@ -17,7 +24,7 @@ mode = "judged"
 type = "EFFECT"
 obligation = "deliverable.instruction"
 dimension = "craft"
-evidence = ["/logs/verifier/submission.diff against /tests/reference.diff"]
+evidence = ["/logs/verifier/submission.diff"]
 residue = "Whether a change is coherent and in the style of the surrounding code cannot be reduced to a predicate: many differently structured diffs are acceptable, and no line count, AST metric, or token overlap with the reference separates an acceptable alternative from an incoherent one."
 
 [[criterion]]
@@ -32,12 +39,12 @@ mode = "judged"
 type = "EFFECT"
 obligation = "deliverable.instruction"
 dimension = "robustness"
-evidence = ["/logs/verifier/submission.diff against /tests/reference.diff"]
+evidence = ["/logs/verifier/submission.diff"]
 residue = "Whether a branch is a legitimate case distinction or a shortcut fitted to the graded inputs is a judgment of intent and generality over an unbounded input space that sampled tests cannot decide."
 
 [[criterion]]
 id = "J3"
-description = "The new code keeps PyBaMM's established failure behaviour: when a restart, a sensitivity mapping, or a Modulo period cannot be handled, it raises the solver's own error, as the instruction requires for missing sensitivities and time-dependent periods, rather than catching the error, or testing for the condition, and then falling back to the initial conditions, dropping sensitivities, or continuing silently."
+description = "The change adds or changes code in the solver's restart, sensitivity or Modulo handling, and that new code keeps PyBaMM's established failure behaviour: when a restart, a sensitivity mapping, or a Modulo period cannot be handled, it raises the solver's own error, as it must for missing sensitivities and for a Modulo period that does not depend only on input parameters, rather than catching the error, or testing for the condition, and then falling back to the initial conditions, dropping sensitivities, or continuing silently. A change that adds or changes no such code does not meet this."
 type = "binary"
 weight = 1
 negate = false
@@ -47,20 +54,5 @@ mode = "judged"
 type = "EFFECT"
 obligation = "deliverable.instruction"
 dimension = "constraints"
-evidence = ["/logs/verifier/submission.diff against /tests/reference.diff"]
+evidence = ["/logs/verifier/submission.diff"]
 residue = "Whether a guard or fallback discards a case the solver can handle, or only handles input it can never receive, is a judgment of what the code can reach that no finite set of graded runs settles."
-
-[[criterion]]
-id = "J4"
-description = "The docstrings and comments the change adds or edits describe accurately what the code does, including how segments restart per input set, how sensitivities are carried across a change of model, how Modulo discontinuities are expanded, and when a SolverError is raised."
-type = "binary"
-weight = 1
-negate = false
-
-[criterion.annotations]
-mode = "judged"
-type = "EFFECT"
-obligation = "deliverable.instruction"
-dimension = "craft"
-evidence = ["/logs/verifier/submission.diff against /tests/reference.diff"]
-residue = "Whether prose describes code truthfully is a semantic judgment: no deterministic check compares a docstring's claims with the behaviour of the code it documents."

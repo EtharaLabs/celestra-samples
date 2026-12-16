@@ -4,3 +4,7 @@
 !requirements.txt
 !sdist.txt
 !tools.txt
+!agent-tools.txt
+!agent-requirements.txt
+!agent-binary.txt
+!agent-sdist.txt

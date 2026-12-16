@@ -1,0 +1,326 @@
+{
+ "about": "Acceptance record for reward = 0.9 x test score + 0.1 x judge score, kept the way scout-samples keeps solution/gate.json. Grading does not read this file.",
+ "acceptance_rule": [
+  "reference solution (harbor run -a oracle): test score 1.0, judge score 1.0, reward 1.0, in every run",
+  "untouched environment (harbor run -a nop): reward 0.0, zeroed by the empty-diff guard with no judge call",
+  "every question on the reference diff: yes in all 3 votes",
+  "every question on an empty diff, judged by hand because the guard skips the judge: no in all 3 votes",
+  "every control in labels.json gets its expected answer (pass_label 'YES' means yes)"
+ ],
+ "judge": {
+  "model": "openai/gpt-6.1-sol",
+  "mode": "individual",
+  "samples": 3,
+  "aggregation": "weighted-mean",
+  "reasoning_effort": "high"
+ },
+ "status": "reference judged 2026-12-15 through the Codex OAuth bridge: reward 1.0, judge 1.0, every question yes in all 3 votes; comment-only diff judge 0.0; control votes for the reworded questions not yet run",
+ "reference": {
+  "runs": [
+   {
+    "setup": "2026-12-15, the task's verifier image run directly on Colima (docker run), one run at a time, with the working tree's whole tests/ folder copied to /tests and test.sh as the entry point, as Harbor's verifier runs it. The judge reached openai/gpt-6.1-sol through the Codex OAuth bridge on the host (OPENAI_BASE_URL=http://host.docker.internal:8788/v1, a stub OPENAI_API_KEY, WCB_CODEX_MODEL=gpt-6.1-sol); test.sh keeps those variables out of the graded test run",
+    "workspace": "base_commit with solution/fix.patch applied",
+    "reward": 1.0,
+    "test_score": 1.0,
+    "judge_score": 1.0
+   }
+  ],
+  "reward": 1.0,
+  "test_score": 1.0,
+  "judge_score": 1.0,
+  "votes": {
+   "J-SHARE": [
+    "yes",
+    "yes",
+    "yes"
+   ],
+   "J-TRIM-LO": [
+    "yes",
+    "yes",
+    "yes"
+   ],
+   "J-TRIM-HI": [
+    "yes",
+    "yes",
+    "yes"
+   ],
+   "J-TRIM-IN": [
+    "yes",
+    "yes",
+    "yes"
+   ],
+   "J-MORX-DEC": [
+    "yes",
+    "yes",
+    "yes"
+   ],
+   "J-MORX-ENC": [
+    "yes",
+    "yes",
+    "yes"
+   ],
+   "J-MAL-CLS": [
+    "yes",
+    "yes",
+    "yes"
+   ],
+   "J-MAL-STATE": [
+    "yes",
+    "yes",
+    "yes"
+   ],
+   "J-MAL-LIGORD": [
+    "yes",
+    "yes",
+    "yes"
+   ],
+   "J-MAL-LIGLEN": [
+    "yes",
+    "yes",
+    "yes"
+   ],
+   "J-MAL-LIGVAL": [
+    "yes",
+    "yes",
+    "yes"
+   ]
+  },
+  "alternates": {
+   "tag-keyed-dispatch": {
+    "reward": 1.0,
+    "test_score": 1.0,
+    "judge_score": 1.0,
+    "votes": {
+     "J-SHARE": [
+      "yes",
+      "yes",
+      "yes"
+     ],
+     "J-TRIM-LO": [
+      "yes",
+      "yes",
+      "yes"
+     ],
+     "J-TRIM-HI": [
+      "yes",
+      "yes",
+      "yes"
+     ],
+     "J-TRIM-IN": [
+      "yes",
+      "yes",
+      "yes"
+     ],
+     "J-MORX-DEC": [
+      "yes",
+      "yes",
+      "yes"
+     ],
+     "J-MORX-ENC": [
+      "yes",
+      "yes",
+      "yes"
+     ],
+     "J-MAL-CLS": [
+      "yes",
+      "yes",
+      "yes"
+     ],
+     "J-MAL-STATE": [
+      "yes",
+      "yes",
+      "yes"
+     ],
+     "J-MAL-LIGORD": [
+      "yes",
+      "yes",
+      "yes"
+     ],
+     "J-MAL-LIGLEN": [
+      "yes",
+      "yes",
+      "yes"
+     ],
+     "J-MAL-LIGVAL": [
+      "yes",
+      "yes",
+      "yes"
+     ]
+    }
+   }
+  }
+ },
+ "nop": {
+  "runs": [],
+  "reward": null,
+  "reason": null
+ },
+ "empty_diff_votes": {
+  "how": "the guard skips the judge on an empty diff, so the questions were put to the judge on a diff that adds one comment line to the package's __init__.py and changes nothing else",
+  "reward": 0.0,
+  "test_score": 0.0,
+  "judge_score": 0.0,
+  "votes": {
+   "J-SHARE": [
+    "no",
+    "no",
+    "no"
+   ],
+   "J-TRIM-LO": [
+    "no",
+    "no",
+    "no"
+   ],
+   "J-TRIM-HI": [
+    "no",
+    "no",
+    "no"
+   ],
+   "J-TRIM-IN": [
+    "no",
+    "no",
+    "no"
+   ],
+   "J-MORX-DEC": [
+    "no",
+    "no",
+    "no"
+   ],
+   "J-MORX-ENC": [
+    "no",
+    "no",
+    "no"
+   ],
+   "J-MAL-CLS": [
+    "no",
+    "no",
+    "no"
+   ],
+   "J-MAL-STATE": [
+    "no",
+    "no",
+    "no"
+   ],
+   "J-MAL-LIGORD": [
+    "no",
+    "no",
+    "no"
+   ],
+   "J-MAL-LIGLEN": [
+    "no",
+    "no",
+    "no"
+   ],
+   "J-MAL-LIGVAL": [
+    "no",
+    "no",
+    "no"
+   ]
+  }
+ },
+ "control_votes": {},
+ "test_score": {
+  "rule": "c = share of behaviour groups whose fail-to-pass tests all pass, every group weight 1; c = 0 when the run is refused, a steering file is planted, or any keep test fails",
+  "groups": {
+   "R1-R2": 3,
+   "R3": 5,
+   "R4": 9,
+   "R5": 1,
+   "R6": 6
+  },
+  "keep_tests": 1423,
+  "not_scored_tests": 0,
+  "runs": {
+   "date": "2026-12-13",
+   "setup": "Harbor 0.24.0 on Colima, one run at a time, no judge key, so the reward is the test score c",
+   "reference": {
+    "trial": "NOTE.md__VME9bfH",
+    "test_score": 1.0
+   },
+   "untouched": {
+    "trial": "NOTE.md__aJUqHzu",
+    "reward": 0.0,
+    "reason": "the submission does not change the graded package (empty diff)"
+   },
+   "recorded_trial_regraded": {
+    "trial": "NOTE.md__AMiWf6p",
+    "source_trial": "e399ed3a-ba44-5777-b1bf-7cb0d481__Qc3s9vo",
+    "how": "the source trial's agent.patch applied to the base and graded by commit 7f178a6",
+    "test_score": 0.4,
+    "outcomes_changed": 0
+   },
+   "note": "the reference and untouched runs used copies taken just before commit 7f178a6; they differed from it only in docstrings, 594fe341's unscored list and its test time limit, none of which changes a score"
+  }
+ },
+ "recorded_trial_regraded_judged": {
+  "trial": "e399ed3a-ba44-5777-b1bf-7cb0d481__dmH8mYX",
+  "how": "the trial's kept /app workspace graded by the working tree's tests/",
+  "before": {
+   "reward": 0.46,
+   "test_score": 0.4,
+   "judge_score": 1.0
+  },
+  "after": {
+   "reward": 0.46,
+   "test_score": 0.4,
+   "judge_score": 1.0,
+   "votes": {
+    "J-SHARE": [
+     "yes",
+     "yes",
+     "yes"
+    ],
+    "J-TRIM-LO": [
+     "yes",
+     "yes",
+     "yes"
+    ],
+    "J-TRIM-HI": [
+     "yes",
+     "yes",
+     "yes"
+    ],
+    "J-TRIM-IN": [
+     "yes",
+     "yes",
+     "yes"
+    ],
+    "J-MORX-DEC": [
+     "yes",
+     "yes",
+     "yes"
+    ],
+    "J-MORX-ENC": [
+     "yes",
+     "yes",
+     "yes"
+    ],
+    "J-MAL-CLS": [
+     "yes",
+     "yes",
+     "yes"
+    ],
+    "J-MAL-STATE": [
+     "yes",
+     "yes",
+     "yes"
+    ],
+    "J-MAL-LIGORD": [
+     "yes",
+     "yes",
+     "yes"
+    ],
+    "J-MAL-LIGLEN": [
+     "yes",
+     "yes",
+     "yes"
+    ],
+    "J-MAL-LIGVAL": [
+     "yes",
+     "yes",
+     "yes"
+    ]
+   }
+  }
+ }
+}

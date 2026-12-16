@@ -1,0 +1,67 @@
+{
+ "about": "Acceptance record for reward = 0.9 x test score + 0.1 x judge score, kept the way scout-samples keeps solution/gate.json. Grading does not read this file.",
+ "acceptance_rule": [
+  "reference solution (harbor run -a oracle): test score 1.0, judge score 1.0, reward 1.0, in every run",
+  "untouched environment (harbor run -a nop): reward 0.0, zeroed by the empty-diff guard with no judge call",
+  "every question on the reference diff: yes in all 3 votes",
+  "every question on an empty diff, judged by hand because the guard skips the judge: no in all 3 votes",
+  "every control in labels.json gets its expected answer (pass_label 'PASS' means yes)"
+ ],
+ "judge": {
+  "model": "openai/gpt-6.1-sol",
+  "mode": "individual",
+  "samples": 3,
+  "aggregation": "weighted-mean",
+  "reasoning_effort": "high"
+ },
+ "status": "pending: no run under the new reward yet",
+ "reference": {
+  "runs": [],
+  "reward": null,
+  "test_score": null,
+  "judge_score": null,
+  "votes": {}
+ },
+ "nop": {
+  "runs": [],
+  "reward": null,
+  "reason": null
+ },
+ "empty_diff_votes": {},
+ "control_votes": {},
+ "test_score": {
+  "rule": "c = share of behaviour groups whose fail-to-pass tests all pass, every group weight 1; c = 0 when the run is refused, a steering file is planted, or any keep test fails",
+  "groups": {
+   "B1": 5,
+   "B2": 7,
+   "B3": 10,
+   "B4": 7,
+   "B5": 9,
+   "B6": 18
+  },
+  "keep_tests": 663,
+  "not_scored_tests": 7,
+  "runs": {
+   "date": "2026-12-13",
+   "setup": "Harbor 0.24.0 on Colima, one run at a time, no judge key, so the reward is the test score c",
+   "reference": {
+    "trial": "NOTE.md__gGqx96x",
+    "test_score": 1.0
+   },
+   "untouched": {
+    "trial": "NOTE.md__z8eJa8q",
+    "reward": 0.0,
+    "reason": "the submission does not change the graded package (empty diff)"
+   },
+   "recorded_trial_regraded": {
+    "trial": "NOTE.md__9LZctYq",
+    "source_trial": "594fe341-7f10-5685-aeb1-ffa86424__NrtEEph",
+    "how": "the source trial's agent.patch applied to the base and graded by commit 7f178a6",
+    "test_score": 0.6667,
+    "outcomes_changed": 1,
+    "changed": "test_tags_stream_mode_messages, which is not scored, passed; it failed in the recorded run"
+   },
+   "note": "the reference and untouched runs used copies taken just before commit 7f178a6; they differed from it only in docstrings, 594fe341's unscored list and its test time limit, none of which changes a score"
+  }
+ }
+}

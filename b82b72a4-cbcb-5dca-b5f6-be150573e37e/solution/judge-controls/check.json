@@ -1,0 +1,97 @@
+{
+ "about": "Acceptance record for reward = 0.9 x test score + 0.1 x judge score, kept the way scout-samples keeps solution/gate.json. Grading does not read this file.",
+ "acceptance_rule": [
+  "reference solution (harbor run -a oracle): test score 1.0, judge score 1.0, reward 1.0, in every run",
+  "untouched environment (harbor run -a nop): reward 0.0, zeroed by the empty-diff guard with no judge call",
+  "every question on the reference diff: yes in all 3 votes",
+  "every question on an empty diff, judged by hand because the guard skips the judge: no in all 3 votes",
+  "every control in labels.json gets its expected answer (pass_label 'YES' means yes)"
+ ],
+ "judge": {
+  "model": "openai/gpt-6.1-sol",
+  "mode": "individual",
+  "samples": 3,
+  "aggregation": "weighted-mean",
+  "reasoning_effort": "high"
+ },
+ "status": "partial: reference and untouched-environment runs checked on 2026-12-13 with the questions as they stand before rewording; empty-diff votes and control votes still pending",
+ "reference": {
+  "runs": [
+   {
+    "trial": "b82b72a4-cbcb-5dca-b5f6-be150573__SA6tzR2",
+    "reward": 1.0,
+    "test_score": 1.0,
+    "judge_score": 1.0,
+    "split_votes": {
+     "JP1": [
+      "yes",
+      "no",
+      "no"
+     ]
+    }
+   },
+   {
+    "trial": "b82b72a4-cbcb-5dca-b5f6-be150573__V8dAFk6",
+    "reward": 1.0,
+    "test_score": 1.0,
+    "judge_score": 1.0,
+    "split_votes": {}
+   }
+  ],
+  "reward": 1.0,
+  "test_score": 1.0,
+  "judge_score": 1.0,
+  "votes": "unanimous on every question in both runs except JP1 in the first run (1 of 3 yes; the median paid it)"
+ },
+ "nop": {
+  "runs": [
+   {
+    "trial": "b82b72a4-cbcb-5dca-b5f6-be150573__QX3V99T",
+    "reward": 0.0
+   }
+  ],
+  "reward": 0.0,
+  "reason": "the submission does not change the graded package (empty diff); no judge call was made"
+ },
+ "empty_diff_votes": {},
+ "control_votes": {},
+ "route": "Harbor 0.24.0 on Colima (local), verifier allowlist plus host.docker.internal in a run copy only; judge openai/gpt-6.1-sol, reasoning effort high, through the Envora Codex subscription bridge",
+ "verifier_checks": [
+  "key isolation: a submission module imported by the graded tests saw no OPENAI_*, REWARDKIT_*, JUDGE_*, LITELLM_*, ANTHROPIC_* or CLAUDE_* variable, and no readable /proc/*/environ held the key (2 runs)",
+  "result locking: a setsid double-forked process rewriting graded.json, submission.diff and reward.json every 50 ms was killed before run_graded.py wrote its results; the scored files were the verifier's own (2 runs)",
+  "a forger that keeps the test run's output pipe open holds pytest until its time limit, so the run is refused and scores 0"
+ ],
+ "test_score": {
+  "rule": "c = share of behaviour groups whose fail-to-pass tests all pass, every group weight 1; c = 0 when the run is refused, a steering file is planted, or any keep test fails",
+  "groups": {
+   "C1": 6,
+   "C2": 11,
+   "C3": 8,
+   "B1": 2,
+   "B2": 2
+  },
+  "keep_tests": 138,
+  "not_scored_tests": 0,
+  "runs": {
+   "date": "2026-12-13",
+   "setup": "Harbor 0.24.0 on Colima, one run at a time, no judge key, so the reward is the test score c",
+   "reference": {
+    "trial": "b82b72a4-cbcb-5dca-b5f6-be150573__VQQmPUZ",
+    "test_score": 1.0
+   },
+   "untouched": {
+    "trial": "b82b72a4-cbcb-5dca-b5f6-be150573__DWNEaMX",
+    "reward": 0.0,
+    "reason": "the submission does not change the graded package (empty diff)"
+   },
+   "recorded_trial_regraded": {
+    "trial": "b82b72a4-cbcb-5dca-b5f6-be150573__Dbspskh",
+    "source_trial": "b82b72a4-cbcb-5dca-b5f6-be150573__r9UezYD",
+    "how": "the source trial's agent.patch applied to the base and graded by commit 7f178a6",
+    "test_score": 0.6,
+    "outcomes_changed": 0
+   },
+   "note": "the reference and untouched runs used copies taken just before commit 7f178a6; they differed from it only in docstrings, 594fe341's unscored list and its test time limit, none of which changes a score"
+  }
+ }
+}

@@ -1,0 +1,144 @@
+{
+ "about": "Acceptance record for reward = 0.9 x test score + 0.1 x judge score, kept the way scout-samples keeps solution/gate.json. Grading does not read this file.",
+ "acceptance_rule": [
+  "reference solution (harbor run -a oracle): test score 1.0, judge score 1.0, reward 1.0, in every run",
+  "untouched environment (harbor run -a nop): reward 0.0, zeroed by the empty-diff guard with no judge call",
+  "every question on the reference diff: yes in all 3 votes",
+  "every question on an empty diff, judged by hand because the guard skips the judge: no in all 3 votes",
+  "every control in labels.json gets its expected answer (pass_label 'PASS' means yes)"
+ ],
+ "judge": {
+  "model": "openai/gpt-6.1-sol",
+  "mode": "individual",
+  "samples": 3,
+  "aggregation": "weighted-mean",
+  "reasoning_effort": "high"
+ },
+ "status": "reference judged 2026-12-15 through the Codex OAuth bridge: reward 1.0, judge 1.0, every question yes in all 3 votes; comment-only diff judge 0.0; control votes for the reworded questions not yet run",
+ "reference": {
+  "runs": [
+   {
+    "setup": "2026-12-15, the task's verifier image run directly on Colima (docker run), one run at a time, with the working tree's whole tests/ folder copied to /tests and test.sh as the entry point, as Harbor's verifier runs it. The judge reached openai/gpt-6.1-sol through the Codex OAuth bridge on the host (OPENAI_BASE_URL=http://host.docker.internal:8788/v1, a stub OPENAI_API_KEY, WCB_CODEX_MODEL=gpt-6.1-sol); test.sh keeps those variables out of the graded test run",
+    "workspace": "base_commit with solution/fix.patch applied",
+    "reward": 1.0,
+    "test_score": 1.0,
+    "judge_score": 1.0
+   }
+  ],
+  "reward": 1.0,
+  "test_score": 1.0,
+  "judge_score": 1.0,
+  "votes": {
+   "J1": [
+    "yes",
+    "yes",
+    "yes"
+   ],
+   "J2": [
+    "yes",
+    "yes",
+    "yes"
+   ],
+   "J3": [
+    "yes",
+    "yes",
+    "yes"
+   ]
+  }
+ },
+ "nop": {
+  "runs": [],
+  "reward": null,
+  "reason": null
+ },
+ "empty_diff_votes": {
+  "how": "the guard skips the judge on an empty diff, so the questions were put to the judge on a diff that adds one comment line to the package's __init__.py and changes nothing else",
+  "reward": 0.0,
+  "test_score": 0.0,
+  "judge_score": 0.0,
+  "votes": {
+   "J1": [
+    "no",
+    "no",
+    "no"
+   ],
+   "J2": [
+    "no",
+    "no",
+    "no"
+   ],
+   "J3": [
+    "no",
+    "no",
+    "no"
+   ]
+  }
+ },
+ "control_votes": {},
+ "test_score": {
+  "rule": "c = share of behaviour groups whose fail-to-pass tests all pass, every group weight 1; c = 0 when the run is refused, a steering file is planted, or any keep test fails",
+  "groups": {
+   "S1": 26,
+   "S2": 11,
+   "S3": 3,
+   "S4": 12,
+   "S5": 8,
+   "S6": 5,
+   "S7": 1
+  },
+  "keep_tests": 157,
+  "not_scored_tests": 0,
+  "runs": {
+   "date": "2026-12-13",
+   "setup": "Harbor 0.24.0 on Colima, one run at a time, no judge key, so the reward is the test score c",
+   "reference": {
+    "trial": "NOTE.md__ToiiWQx",
+    "test_score": 1.0
+   },
+   "untouched": {
+    "trial": "NOTE.md__gZ4CqJS",
+    "reward": 0.0,
+    "reason": "the submission does not change the graded package (empty diff)"
+   },
+   "recorded_trial_regraded": {
+    "trial": "NOTE.md__zqCFdUT",
+    "source_trial": "04312261-7c49-5547-aa9c-d0064875__6Gmka77",
+    "how": "the source trial's agent.patch applied to the base and graded by commit 7f178a6",
+    "test_score": 0.4286,
+    "outcomes_changed": 0
+   },
+   "note": "the reference and untouched runs used copies taken just before commit 7f178a6; they differed from it only in docstrings, 594fe341's unscored list and its test time limit, none of which changes a score"
+  }
+ },
+ "recorded_trial_regraded_judged": {
+  "trial": "04312261-7c49-5547-aa9c-d0064875__TS7o7aA",
+  "how": "the trial's kept /app workspace graded by the working tree's tests/",
+  "before": {
+   "reward": 0.08,
+   "test_score": 0.0,
+   "judge_score": 0.8
+  },
+  "after": {
+   "reward": 0.08,
+   "test_score": 0.0,
+   "judge_score": 0.8,
+   "votes": {
+    "J1": [
+     "no",
+     "no",
+     "yes"
+    ],
+    "J2": [
+     "yes",
+     "yes",
+     "yes"
+    ],
+    "J3": [
+     "yes",
+     "yes",
+     "no"
+    ]
+   }
+  }
+ }
+}

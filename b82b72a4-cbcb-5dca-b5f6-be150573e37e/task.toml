@@ -11,19 +11,28 @@ authors = [{ name = "mumukshu.panchal", email = "mumukshu.panchal@ethara.ai" }]
 keywords = ["sentry-python", "boto3", "botocore", "tracing", "observability", "cross-repo", "python"]
 
 [metadata]
+harbor_release = "0.24.0"
 null_floor = 0.0
 discrimination_weight = 0.5
 platforms = ["linux/amd64", "linux/arm64"]
 
 [verifier]
 timeout_sec = 1800
-network_mode = "no-network"
+network_mode = "allowlist"
+allowed_hosts = ["api.openai.com"]
 environment_mode = "separate"
-# test.sh starts as root only to make the submission readable, then grades as uid 10001.
+# test.sh starts as root: it makes the submission readable, runs the tests as uid 10001
+# without the judge variables, then scores the run and calls the judge as root.
 user = "root"
 
+[verifier.env]
+OPENAI_API_KEY = "${OPENAI_API_KEY:-}"
+OPENAI_BASE_URL = "${OPENAI_BASE_URL:-https://api.openai.com/v1}"
+LITELLM_LOCAL_MODEL_COST_MAP = "True"
+
 [verifier.environment]
-network_mode = "no-network"
+network_mode = "allowlist"
+allowed_hosts = ["api.openai.com"]
 build_timeout_sec = 1800
 cpus = 2
 memory_mb = 4096

@@ -51,6 +51,24 @@ RUN pip install --no-cache-dir --require-hashes --no-deps -r /req/requirements-s
  && pip wheel --no-cache-dir --no-deps --no-build-isolation -w /raw /src/packages/pybammsolvers \
  && SOURCE_DATE_EPOCH=1792575620 LD_LIBRARY_PATH=/src/packages/pybammsolvers/.idaklu/lib auditwheel repair --exclude libcasadi.so.3.7 -w /wheels /raw/*.whl
 
+FROM --platform=$BUILDPLATFORM python:3.12-slim-bookworm@sha256:6a0e06f5ba0b373d051aabd3fffb9b873f27f9a2a3a14bcbe37dee6f0e3bbc70 AS agent-wheels
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+ARG TARGETOS
+ARG TARGETARCH
+COPY agent-tools.txt agent-binary.txt agent-sdist.txt /req/
+# Kaniko leaves TARGETARCH and TARGETOS empty and builds for its own platform, so fall back to that.
+RUN case "${TARGETARCH:-$(dpkg --print-architecture)}" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; *) exit 1 ;; esac \
+ && test "${TARGETOS:-linux}" = linux \
+ && pip download --no-cache-dir --require-hashes --only-binary=:all: --no-deps \
+      --python-version 3.12 --implementation cp --abi cp312 --abi abi3 --abi none \
+      --platform "manylinux_2_28_$arch" --platform "manylinux_2_17_$arch" \
+      --platform "manylinux2014_$arch" --platform any \
+      -r /req/agent-binary.txt -d /dist \
+ && if [ -s /req/agent-sdist.txt ]; then \
+      pip install --no-cache-dir --require-hashes --no-deps -r /req/agent-tools.txt \
+      && pip download --no-cache-dir --require-hashes --no-binary=:all: --no-deps --no-build-isolation -r /req/agent-sdist.txt -d /dist; \
+    fi
+
 FROM python:3.12-slim-bookworm@sha256:6a0e06f5ba0b373d051aabd3fffb9b873f27f9a2a3a14bcbe37dee6f0e3bbc70 AS runtime
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # In the build environment only: pip then writes hash-checked .pyc files and chage pins the
@@ -78,6 +96,21 @@ RUN pip install --no-cache-dir --no-deps --no-build-isolation --no-index -e /app
 COPY --from=solvers /wheels /built
 RUN pip install --no-cache-dir --no-deps --no-index /built/*.whl \
  && rm -rf /root/.cache /built
+# The agent under test (openhands-sdk==1.58.2) as the benchmark harness runs it: Harbor finds
+# /opt/openhands-sdk-venv ready and skips its networked install.
+COPY agent-tools.txt agent-requirements.txt /tmp/agent/
+# Kaniko ignores RUN --mount, so these files are copied in and removed by the step that uses them.
+COPY --from=agent-wheels /dist /agentdist
+RUN printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/20261022T000000Z bookworm main\ndeb [check-valid-until=no] http://snapshot.debian.org/archive/debian/20261022T000000Z bookworm-updates main\ndeb [check-valid-until=no] http://snapshot.debian.org/archive/debian-security/20261022T000000Z bookworm-security main\n' > /etc/apt/sources.list \
+ && rm -f /etc/apt/sources.list.d/debian.sources \
+ && apt-get -o Acquire::Check-Valid-Until=false update -qq \
+ && apt-get install -y -qq --no-install-recommends curl=7.88.1-10+deb12u15 \
+ && rm -rf /var/lib/apt/lists/* /var/log/apt/history.log /var/log/apt/term.log /var/log/dpkg.log /var/cache/ldconfig/aux-cache \
+ && python -m venv --without-pip /opt/openhands-sdk-venv \
+ && pip --python /opt/openhands-sdk-venv/bin/python install --no-cache-dir --no-index --find-links /agentdist --require-hashes --no-deps -r /tmp/agent/agent-tools.txt \
+ && pip --python /opt/openhands-sdk-venv/bin/python install --no-cache-dir --no-index --find-links /agentdist --require-hashes --no-deps --no-build-isolation -r /tmp/agent/agent-requirements.txt \
+ && rm -r /tmp/agent \
+ && rm -rf /root/.cache /agentdist
 WORKDIR /app/pybamm
 USER 10001:10001
 LABEL org.opencontainers.image.source="https://github.com/pybamm-team/PyBaMM" \
