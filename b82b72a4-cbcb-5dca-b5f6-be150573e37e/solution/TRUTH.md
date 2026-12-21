@@ -146,22 +146,34 @@ by `tests/judge/prompt.md`, median of three verdicts per question) against the
 `tests/judge.toml` criteria:
 
 - `JF1` (coverage, weight 3): every way a call can end finishes the client span.
-- `JF2` (constraints, weight 3, negated): no ending path finishes the span twice.
-- `JF3` (constraints, weight 3, negated): no non-error path finishes the span while
-  body bytes are still unread.
-- `JS1` (constraints, weight 3, negated): no single call starts more than one span with
-  op `http.client` and origin `auto.http.boto3`.
-- `JS2` (constraints, weight 1, negated): the span does not start from a per-attempt
-  botocore hook.
-- `JW1` (constraints, weight 3, negated): a failing call or body read always delivers
-  botocore's own exception object.
-- `JB1` (constraints, weight 1, negated): per-request breadcrumbs match base-commit
-  behaviour.
-- `JH1` (constraints, weight 1, negated): the HTTP attributes derived from each request
-  match base-commit behaviour.
-- `JP1` (constraints, weight 3, negated): propagation headers are added and merged as
-  base commit does, presigned requests still excluded.
+- `JF2` (constraints, weight 3): the change records exactly one client span per call,
+  covering every retry attempt, in both tracing modes, and no ending path finishes that
+  span twice.
+- `JF3` (constraints, weight 3): the change records exactly one client span per call,
+  covering every retry attempt, in both tracing modes, and no non-error path finishes the
+  span while body bytes are still unread.
+- `JS1` (constraints, weight 3): the change records exactly one client span per call,
+  covering every retry attempt, in both tracing modes, so no single call starts more than
+  one span with op `http.client` and origin `auto.http.boto3`.
+- `JS2` (constraints, weight 1): the change records exactly one client span per call,
+  covering every retry attempt, so a retried call records one client span, not a separate
+  one per request attempt (an outcome also covered by `JS1`).
+- `JW1` (constraints, weight 3): the change records exactly one client span per call,
+  covering every retry attempt, in both tracing modes, and a failing call or body read
+  always delivers botocore's own exception object.
+- `JB1` (constraints, weight 1): the change records exactly one client span per call,
+  covering every retry attempt, in both tracing modes, and per-request breadcrumbs match
+  base-commit behaviour.
+- `JH1` (constraints, weight 1): the change records exactly one client span per call,
+  covering every retry attempt, in both tracing modes, and the HTTP attributes derived
+  from each request match base-commit behaviour.
+- `JP1` (constraints, weight 3): the change records exactly one client span per call,
+  covering every retry attempt, in both tracing modes, and propagation headers are added
+  and merged as base commit does, presigned requests still excluded.
 
 The rejected routes above are each caught twice: `return-finish` by the C2/C3 streaming
 groups and `JF3`; `wrapped-exception` by B1/B2 and `JW1`; `per-attempt` by C1 and
-`JS1`/`JS2`; `breadcrumb-dropped` by the keep set and `JB1`.
+`JS1`/`JS2`; `breadcrumb-dropped` by the keep set and `JB1`. With the eight judged
+constraints reworded as positive questions (`negate = false`), a diff that does not
+record exactly one client span per call across retries earns none of their weight, so a
+comment-only or do-nothing diff no longer collects the former negated-question floor.

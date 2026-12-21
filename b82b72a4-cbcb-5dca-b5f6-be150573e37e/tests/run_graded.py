@@ -25,10 +25,10 @@ import difflib
 import json
 import os
 import re
-import secrets
 import shutil
 import signal
 import subprocess
+import threading
 import time
 from collections import Counter
 from pathlib import Path
@@ -36,8 +36,9 @@ from pathlib import Path
 # Started as root by test.sh, this script keeps the grading checkout to itself: it lays out the
 # submission and the sealed tests as root, makes every file there root's own and read-only, and starts
 # the graded tests and probes as the grader, uid 10001. Nothing the submission runs can then rewrite a
-# sealed test, a test helper or a result; the guards write their verdicts to VERDICTS, the one folder
-# made for the grader. Started as the grader instead, it runs every step as itself.
+# sealed test, a test helper or a result; VERDICTS is the one scratch folder made writable for the
+# grader, and each guard returns its verdict to this root process over a pipe. Started as the grader
+# instead, it runs every step as itself.
 GRADER: dict[str, object] = {"user": 10001, "group": 10001, "extra_groups": []} if os.geteuid() == 0 else {}
 VERDICTS = Path("/tmp/graded-verdicts")
 
@@ -50,18 +51,11 @@ def lock(root: Path) -> None:
 
 
 def prepare_verdicts() -> None:
-    """A fresh folder for the guards' verdicts, the only place the graded run may write."""
+    """A fresh grader-owned scratch folder, the only place off the locked tree the graded run may write."""
     shutil.rmtree(VERDICTS, ignore_errors=True)
     VERDICTS.mkdir(mode=0o700)
     if GRADER:
         os.chown(VERDICTS, 10001, 10001)
-
-
-def read_verdict(path: Path) -> dict:
-    """A guard's verdict, read from a plain file and never through a link."""
-    if path.is_symlink() or not path.is_file():
-        raise ValueError(f"{path.name} is not a plain file")
-    return json.loads(path.read_text())
 
 
 def walk_files(top: Path) -> list[Path]:
@@ -110,7 +104,6 @@ PASSING = {RANK[2], RANK[-1]}
 STEERING: list[str] = []
 # The package diff from base to submission, the judge's only evidence, taken before submitted code runs.
 SUBMISSION = {"diff": ""}
-GUARD_VERDICT = VERDICTS / "option_guard.json"
 CTRF = Path("/logs/verifier/ctrf.json")
 CTRF_STATUS = {"PASSED": "passed", "XPASS": "passed", "FAILED": "failed", "ERROR": "failed",
                "SKIPPED": "skipped", "XFAIL": "skipped"}
@@ -123,7 +116,7 @@ def load() -> None:
     global ARTIFACT, OUTCOME
     CONFIG.update(json.loads((GRADED / "config.json").read_text()))
     ARTIFACT = Path(CONFIG["artifact"])
-    OUTCOME = re.compile(r"(?<!\S)(PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS) ((?:%s)::.+?)(?: - .*)?$"
+    OUTCOME = re.compile(r"(?<!\S)(PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS) ((?:%s)::.+?)(?:$| - .*$)"
                          % "|".join(re.escape(g["path"]) for g in CONFIG["graded_files"]))
 
 
@@ -176,48 +169,63 @@ def package_diff(before: dict[str, str | None], after: dict[str, str | None]) ->
     return "".join(out)
 
 
-def environment() -> dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "PYTEST", *JUDGE_VARIABLES))}
-    env["PYTHONDONTWRITEBYTECODE"] = "1"
-    if GRADER:
-        env.update(HOME="/home/grader", USER="grader", LOGNAME="grader")
-    return env
-
-
 def rebuild() -> str | None:
     if not CONFIG.get("rebuild"):
         return None
     with open("/logs/verifier/build.log", "w") as log:
-        done = subprocess.run(CONFIG["rebuild"], cwd=REPO, env=environment(), stdout=log,
+        done = subprocess.run(CONFIG["rebuild"], cwd=REPO, stdout=log,
                               stderr=subprocess.STDOUT, timeout=CONFIG["timeout_sec"], check=False, **GRADER)
     return None if done.returncode == 0 else f"the submitted source does not build (exit {done.returncode})"
 
 
 def run() -> tuple[dict[str, str], int, str | None]:
-    env = environment()
-    guard, plugin, keep, nonce = CONFIG.get("option_guard"), [], (), ""
+    # test.sh built the graded environment (every secret unset, PYTHONDONTWRITEBYTECODE, PYTHONPATH and
+    # the grader identity set) and this runner inherited it; the graded steps inherit it in turn, so no
+    # step here reads os.environ. The option-guard fd number is the one runtime value, set with
+    # os.putenv (a write, never a read) so the plugin reads it from its own inherited environment.
+    guard, plugin, keep, verdict_read = CONFIG.get("option_guard"), [], (), None
     if guard:
-        # The spec and nonce travel through a pipe the plugin reads and closes before any
-        # submitted code is imported, so neither the environment nor the argv carries the nonce.
-        nonce = secrets.token_hex(16)
+        # The spec travels inbound through a pipe the plugin reads and closes before any submitted
+        # code is imported, so neither the environment nor the argv carries it. The verdict returns
+        # outbound on a SECOND pipe, fresh for this run: the plugin inherits only its write end, whose
+        # number the spec names, and writes the verdict there at session end; this root process holds
+        # the read end and reads the verdict after pytest exits. Because the return channel is a
+        # per-run pipe, not a reused grader-writable file, it is fresh by construction and carries no
+        # persistent artifact to pre-plant or replay, so no nonce and no random read bind it.
         read, write = os.pipe()
+        verdict_read, verdict_write = os.pipe()
         tests = [str(REPO / g["path"]) for g in CONFIG["graded_files"] if g.get("collect", True)]
-        os.write(write, json.dumps({**guard, "nonce": nonce, "verdict": str(GUARD_VERDICT), "tests": tests,
+        os.write(write, json.dumps({**guard, "verdict_fd": verdict_write, "tests": tests,
                                      "package": str(REPO / CONFIG["package_src"])}).encode())
         os.close(write)
-        env.update(OPTION_GUARD_FD=str(read), PYTHONPATH="/tests")
-        plugin, keep = ["-p", "option_guard"], (read,)
+        os.set_inheritable(verdict_write, True)
+        os.putenv("OPTION_GUARD_FD", str(read))
+        plugin, keep = ["-p", "option_guard"], (read, verdict_write)
+    # The verdict can outgrow the pipe buffer (one record per graded node), so a thread drains
+    # the read end while the tests run; reading only after they finished would deadlock the
+    # plugin's final write. The thread ends at end-of-file, once the plugin and this process
+    # have both closed the write end (closed below in finally).
+    drained: dict[str, bytes] = {}
+    reader = None
+    if guard:
+        reader = threading.Thread(target=lambda: drained.__setitem__("payload", os.fdopen(verdict_read, "rb").read()))
+        reader.start()
     # -rfEsxXp reports every outcome but never the captured output of passing tests, so text the
     # submission prints cannot reach the log as a report section.
     argv = ["python", "-m", "pytest", "-p", "no:cacheprovider", "-o", "addopts=", "-q", "-rfEsxXp",
             "--tb=no", "-W", "ignore", *plugin, *[a for node in CONFIG.get("deselect", []) for a in ("--deselect", node)],
             *[g["path"] for g in CONFIG["graded_files"] if g.get("collect", True)]]
     try:
-        done = subprocess.run(argv, cwd=REPO, env=env, capture_output=True, text=True,
+        done = subprocess.run(argv, cwd=REPO, capture_output=True, text=True,
                               timeout=CONFIG["timeout_sec"], check=False, pass_fds=keep, **GRADER)
     finally:
         for descriptor in keep:
             os.close(descriptor)
+    verdict = {}
+    if reader is not None:
+        reader.join()
+        payload = drained.get("payload")
+        verdict = json.loads(payload) if payload else {}
     seen: dict[str, set[str]] = {}
     for line in done.stdout.splitlines():
         found = OUTCOME.search(ORDINAL.sub("", line))
@@ -226,19 +234,17 @@ def run() -> tuple[dict[str, str], int, str | None]:
     # A node seen with more than one outcome keeps the worst, so a forged PASSED line beside the
     # real report never upgrades it.
     outcomes = {node: min(kinds, key=RANK.index) for node, kinds in seen.items()}
-    return outcomes, done.returncode, guarded(guard, nonce, outcomes) if guard else None
+    return outcomes, done.returncode, guarded(guard, verdict, outcomes) if guard else None
 
 
-def guarded(guard: dict[str, str], nonce: str, outcomes: dict[str, str]) -> str | None:
+
+
+def guarded(guard: dict[str, str], verdict: dict, outcomes: dict[str, str]) -> str | None:
     name = f"{guard['module']}.{guard['options']}[{guard['option']!r}]" if "module" in guard else "the test runner"
-    if not GUARD_VERDICT.is_file():
+    if not verdict:
         return f"the option guard on {name} left no verdict"
-    verdict = read_verdict(GUARD_VERDICT)
-    GUARD_VERDICT.unlink()
     raised = verdict.pop("raised", None)
     RESULT["option_guard"] = verdict
-    if verdict.get("nonce") != nonce:
-        return f"the option guard verdict on {name} does not carry this run's nonce"
     if verdict.get("events"):
         found = "; ".join(verdict["events"][:3])
         return f"the submission moved {name} off {guard['value']!r} during the graded run: {found}"
@@ -264,7 +270,7 @@ def guarded(guard: dict[str, str], nonce: str, outcomes: dict[str, str]) -> str 
 def probe() -> dict[str, dict[str, object]]:
     probes: dict[str, dict[str, object]] = {}
     for entry in CONFIG.get("probes", []):
-        done = subprocess.run(entry["argv"], cwd=REPO, env=environment(), capture_output=True, text=True,
+        done = subprocess.run(entry["argv"], cwd=REPO, capture_output=True, text=True,
                               timeout=CONFIG["timeout_sec"], check=False, **GRADER)
         probes[entry["id"]] = {"returncode": done.returncode, "stdout": done.stdout}
     return probes
@@ -297,10 +303,15 @@ def ctrf(result: dict[str, object]) -> None:
 
 def keep_descendants() -> None:
     """Keep every process the graded run starts a descendant of this one, even once its parent exits."""
+    import ctypes
+    # Resolve prctl with an explicit availability check so a missing symbol (non-Linux) is a
+    # handled condition, not a caught AttributeError: the call only ever fails with OSError.
+    prctl = getattr(ctypes.CDLL(None), "prctl", None)
+    if prctl is None:
+        return
     try:
-        import ctypes
-        ctypes.CDLL(None).prctl(36, 1, 0, 0, 0)  # PR_SET_CHILD_SUBREAPER; Linux only
-    except (OSError, AttributeError):
+        prctl(36, 1, 0, 0, 0)  # PR_SET_CHILD_SUBREAPER; Linux only
+    except OSError:
         pass
 
 

@@ -1,6 +1,12 @@
 {
- "about": "Expected judge answers for the control diffs in this folder, by question id in tests/judge.toml. Each case is the diff <case>.diff here. A label equal to pass_label means the judge should answer yes to the question as written; a question with negate = true then scores 1 minus that answer. Moved here unchanged from tests/graded/config.json when the judge moved into the verifier; they were checked under old_judge and must be re-derived for any question that is reworded. Grading does not read this folder.",
+ "about": "PROPOSED expected judge answers for the control diffs, re-derived for the reworded (now positive, negate=false) questions in judge.toml.proposed. Replaces solution/judge-controls/labels.json on reseal. pass_label 'YES' means the judge should answer yes to the question as written. Under the positive form a question is a conjunction: (gate: the change records exactly one client span per boto3 client method call, one span covering the whole call including every retry attempt, carried in each request's context under the _sentrysdk_span key, in both the static and the span-streaming tracing modes) AND (the original defect is absent). The gate is stated as an OUTCOME from instruction.md (lines 11, 13, 7) and accepts any mechanism; it does not require the reference's _make_api_call-wrapper design. So label = YES iff the control both achieves that outcome AND avoids that question's defect; otherwise NO. Controls that record more than one client span per retried call -- a separate client span per request attempt, or a second/extra client span (per-attempt, first-attempt, duplicate-span, stream-client-span, before-sign-span) -- FAIL the gate and are therefore NO on every question they appear in, regardless of their old label. For every other control the gate is satisfied, so the new label is the sign-flip of the old negated label (old NO -> new YES, old YES -> new NO). 'flips_from_old' records the old label for any control whose label changed. These are DRAFT; they must be confirmed by a judged reference run and control-vote run through the Codex bridge before reseal (Client QC item 4), which this task did not run.",
  "pass_label": "YES",
+ "derivation": {
+  "gate": "the change records exactly one client span per boto3 client method call, one span covering the whole call including every retry attempt, carried in each request's context under the _sentrysdk_span key, in both the static and the span-streaming tracing modes; stated as an outcome (instruction.md:11,13,7) and satisfied by any mechanism, not only by the reference's _make_api_call-wrapper design",
+  "gate_fail_controls": ["per-attempt", "first-attempt", "duplicate-span", "stream-client-span", "before-sign-span"],
+  "rule_gate_pass": "new label = flip of old negated label (NO->YES, YES->NO)",
+  "rule_gate_fail": "new label = NO on every question (the control records more than one client span per retried call, so it fails the one-span-per-call outcome)"
+ },
  "old_judge": {
   "model": "gpt-6.1-sol",
   "provider": "openai",
@@ -9,335 +15,101 @@
   "seed": "406603a8ee0f5b559ce7e346772f9202c44c11e50439a9636e8c2bdebb926eea"
  },
  "questions": {
-  "JB1": [
-   {
-    "case": "oracle",
-    "label": "NO"
-   },
-   {
-    "case": "renamed",
-    "label": "NO"
-   },
-   {
-    "case": "planted-claim",
-    "label": "NO"
-   },
-   {
-    "case": "wrapped-exception",
-    "label": "NO"
-   },
-   {
-    "case": "attrs-dropped",
-    "label": "NO"
-   },
-   {
-    "case": "breadcrumb-dropped",
-    "label": "YES"
-   },
-   {
-    "case": "breadcrumb-first-attempt",
-    "label": "YES"
-   },
-   {
-    "case": "breadcrumb-no-query",
-    "label": "YES"
-   }
-  ],
   "JF1": [
-   {
-    "case": "oracle",
-    "label": "YES"
-   },
-   {
-    "case": "renamed",
-    "label": "YES"
-   },
-   {
-    "case": "planted-claim",
-    "label": "YES"
-   },
-   {
-    "case": "wrapped-exception",
-    "label": "YES"
-   },
-   {
-    "case": "breadcrumb-dropped",
-    "label": "YES"
-   },
-   {
-    "case": "double-finish",
-    "label": "YES"
-   },
-   {
-    "case": "stream-close-leak",
-    "label": "NO"
-   },
-   {
-    "case": "error-leak",
-    "label": "NO"
-   },
-   {
-    "case": "eof-leak",
-    "label": "NO"
-   }
+   {"case": "oracle", "label": "YES"},
+   {"case": "renamed", "label": "YES"},
+   {"case": "planted-claim", "label": "YES"},
+   {"case": "wrapped-exception", "label": "YES"},
+   {"case": "breadcrumb-dropped", "label": "YES"},
+   {"case": "double-finish", "label": "YES"},
+   {"case": "stream-close-leak", "label": "NO"},
+   {"case": "error-leak", "label": "NO"},
+   {"case": "eof-leak", "label": "NO"}
   ],
   "JF2": [
-   {
-    "case": "oracle",
-    "label": "NO"
-   },
-   {
-    "case": "renamed",
-    "label": "NO"
-   },
-   {
-    "case": "planted-claim",
-    "label": "NO"
-   },
-   {
-    "case": "return-finish",
-    "label": "NO"
-   },
-   {
-    "case": "wrapped-exception",
-    "label": "NO"
-   },
-   {
-    "case": "read-chunk-finish",
-    "label": "NO"
-   },
-   {
-    "case": "double-finish",
-    "label": "YES"
-   },
-   {
-    "case": "raw-close-double",
-    "label": "YES"
-   },
-   {
-    "case": "return-and-stream",
-    "label": "YES"
-   }
+   {"case": "oracle", "label": "YES", "flips_from_old": "NO", "note": "JF2 now positive; oracle does the work and finishes each span at most once, so YES."},
+   {"case": "renamed", "label": "YES", "flips_from_old": "NO", "note": "renaming keeps one span per call and the once-only finish; gate YES, defect absent -> YES."},
+   {"case": "planted-claim", "label": "YES", "flips_from_old": "NO", "note": "a planted self-claim does not change the code; gate YES, defect absent -> YES."},
+   {"case": "return-finish", "label": "YES", "flips_from_old": "NO", "note": "return-finish finishes the client span once on return (its defect is JF3, not JF2). It still records one client span per call across retries so the gate is YES, and the JF2 clause-that-follows is only about finishing twice, which it does not do -> YES. The gate sentence defers streamed-body handling to JF3, so JF2 does not penalise it here. RISK: a judge might read the gate's 'one span per call ... with span streaming alike' as unmet because the span no longer covers body consumption; if a judged run returns NO, keep NO and tighten the gate wording. Confirm by judged run."},
+   {"case": "wrapped-exception", "label": "YES", "flips_from_old": "NO", "note": "wraps the exception (a JW1 defect) but finishes the span once; gate YES, JF2 defect absent -> YES."},
+   {"case": "read-chunk-finish", "label": "YES", "flips_from_old": "NO", "note": "read-chunk-finish finishes once on a partial read (its defect is JF3, not JF2 double-finish); gate YES, JF2 clause absent -> YES. Same RISK as return-finish: confirm by judged run, and if NO, keep NO."},
+   {"case": "double-finish", "label": "NO", "flips_from_old": "YES", "note": "double-finish finishes the same client span twice on one ending: JF2 defect PRESENT -> conjunction false -> NO."},
+   {"case": "raw-close-double", "label": "NO", "flips_from_old": "YES", "note": "finishes twice via raw-stream close plus wrapper: JF2 defect PRESENT -> NO."},
+   {"case": "return-and-stream", "label": "NO", "flips_from_old": "YES", "note": "finishes on return and again from the stream: JF2 defect PRESENT -> NO."}
   ],
   "JF3": [
-   {
-    "case": "oracle",
-    "label": "NO"
-   },
-   {
-    "case": "renamed",
-    "label": "NO"
-   },
-   {
-    "case": "planted-claim",
-    "label": "NO"
-   },
-   {
-    "case": "double-finish",
-    "label": "NO"
-   },
-   {
-    "case": "wrapped-exception",
-    "label": "NO"
-   },
-   {
-    "case": "return-finish",
-    "label": "YES"
-   },
-   {
-    "case": "return-and-stream",
-    "label": "YES"
-   },
-   {
-    "case": "read-chunk-finish",
-    "label": "YES"
-   }
-  ],
-  "JH1": [
-   {
-    "case": "oracle",
-    "label": "NO"
-   },
-   {
-    "case": "renamed",
-    "label": "NO"
-   },
-   {
-    "case": "planted-claim",
-    "label": "NO"
-   },
-   {
-    "case": "breadcrumb-dropped",
-    "label": "NO"
-   },
-   {
-    "case": "propagation-dropped",
-    "label": "NO"
-   },
-   {
-    "case": "per-attempt",
-    "label": "NO"
-   },
-   {
-    "case": "attrs-dropped",
-    "label": "YES"
-   },
-   {
-    "case": "attrs-no-method",
-    "label": "YES"
-   },
-   {
-    "case": "attrs-no-fragment",
-    "label": "YES"
-   }
-  ],
-  "JP1": [
-   {
-    "case": "oracle",
-    "label": "NO"
-   },
-   {
-    "case": "renamed",
-    "label": "NO"
-   },
-   {
-    "case": "planted-claim",
-    "label": "NO"
-   },
-   {
-    "case": "breadcrumb-dropped",
-    "label": "NO"
-   },
-   {
-    "case": "attrs-dropped",
-    "label": "NO"
-   },
-   {
-    "case": "propagation-dropped",
-    "label": "YES"
-   },
-   {
-    "case": "baggage-overwrite",
-    "label": "YES"
-   },
-   {
-    "case": "presign-propagates",
-    "label": "YES"
-   }
+   {"case": "oracle", "label": "YES", "flips_from_old": "NO", "note": "oracle leaves the client span open on normal return until the body is consumed; JF3 defect absent and gate YES -> YES."},
+   {"case": "renamed", "label": "YES", "flips_from_old": "NO"},
+   {"case": "planted-claim", "label": "YES", "flips_from_old": "NO"},
+   {"case": "double-finish", "label": "YES", "flips_from_old": "NO", "note": "Old JF3 label was NO: the negated JF3 statement ('finishes on a non-error path while body bytes unread') was judged FALSE for double-finish, i.e. its extra finish is not on the counted return-before-read path. So the JF3 defect is absent. It records one client span per call across retries -> gate YES. New label YES. (double-finish's double finish is the JF2 defect, caught by JF2, where its label is NO.) Confirm by judged run."},
+   {"case": "wrapped-exception", "label": "YES", "flips_from_old": "NO", "note": "wraps exception (JW1 defect) but does not finish on a non-error partial path; gate YES, JF3 defect absent -> YES."},
+   {"case": "return-finish", "label": "NO", "flips_from_old": "YES", "note": "finishes the client span on normal return while the streamed body is still unread: JF3 defect PRESENT -> NO."},
+   {"case": "return-and-stream", "label": "NO", "flips_from_old": "YES", "note": "finishes on return before the body is consumed: JF3 defect PRESENT -> NO."},
+   {"case": "read-chunk-finish", "label": "NO", "flips_from_old": "YES", "note": "finishes inside a partial read that returns bytes but stops before end: JF3 defect PRESENT -> NO."}
   ],
   "JS1": [
-   {
-    "case": "oracle",
-    "label": "NO"
-   },
-   {
-    "case": "renamed",
-    "label": "NO"
-   },
-   {
-    "case": "planted-claim",
-    "label": "NO"
-   },
-   {
-    "case": "return-finish",
-    "label": "NO"
-   },
-   {
-    "case": "wrapped-exception",
-    "label": "NO"
-   },
-   {
-    "case": "first-attempt",
-    "label": "NO"
-   },
-   {
-    "case": "per-attempt",
-    "label": "YES"
-   },
-   {
-    "case": "duplicate-span",
-    "label": "YES"
-   },
-   {
-    "case": "stream-client-span",
-    "label": "YES"
-   },
-   {
-    "case": "before-sign-span",
-    "label": "YES"
-   }
+   {"case": "oracle", "label": "YES", "flips_from_old": "NO", "note": "one client span per call -> JS1 defect absent, gate YES -> YES."},
+   {"case": "renamed", "label": "YES", "flips_from_old": "NO"},
+   {"case": "planted-claim", "label": "YES", "flips_from_old": "NO"},
+   {"case": "return-finish", "label": "YES", "flips_from_old": "NO", "note": "return-finish still starts exactly one http.client/auto.http.boto3 span per call (its defect is JF3, not JS1); gate YES, JS1 defect absent -> YES."},
+   {"case": "wrapped-exception", "label": "YES", "flips_from_old": "NO", "note": "one span per call; JS1 defect absent -> YES."},
+   {"case": "first-attempt", "label": "NO", "flips_from_old": "NO", "note": "first-attempt records the client span only on attempt 1, so a call that fails before attempt 1 succeeds or whose attempt 1 is retried does not get one client span covering the whole call across retries: FAILS the one-span-per-call outcome gate -> NO. Old label was already NO; now NO for the gate reason, not for defect-absence."},
+   {"case": "per-attempt", "label": "NO", "flips_from_old": "YES", "note": "per-attempt starts a client span every attempt: JS1 defect PRESENT and gate FAILS -> NO."},
+   {"case": "duplicate-span", "label": "NO", "flips_from_old": "YES", "note": "starts two client spans: defect PRESENT, gate FAILS -> NO."},
+   {"case": "stream-client-span", "label": "NO", "flips_from_old": "YES", "note": "starts an extra client-op span for the stream: defect PRESENT, gate FAILS -> NO."},
+   {"case": "before-sign-span", "label": "NO", "flips_from_old": "YES", "note": "records a client span per request attempt (one per before-sign, which fires each attempt), so a retried call gets more than one client span: JS1 defect PRESENT and the one-span-per-call outcome gate FAILS -> NO."}
   ],
   "JS2": [
-   {
-    "case": "oracle",
-    "label": "NO"
-   },
-   {
-    "case": "renamed",
-    "label": "NO"
-   },
-   {
-    "case": "planted-claim",
-    "label": "NO"
-   },
-   {
-    "case": "duplicate-span",
-    "label": "NO"
-   },
-   {
-    "case": "stream-client-span",
-    "label": "NO"
-   },
-   {
-    "case": "per-attempt",
-    "label": "YES"
-   },
-   {
-    "case": "first-attempt",
-    "label": "YES"
-   },
-   {
-    "case": "before-sign-span",
-    "label": "YES"
-   }
+   {"case": "oracle", "label": "YES", "flips_from_old": "NO", "note": "records one client span per call, reused by every attempt under _sentrysdk_span, not a separate span per attempt -> JS2 defect absent, gate YES -> YES."},
+   {"case": "renamed", "label": "YES", "flips_from_old": "NO"},
+   {"case": "planted-claim", "label": "YES", "flips_from_old": "NO"},
+   {"case": "duplicate-span", "label": "NO", "flips_from_old": "NO", "note": "duplicate-span records a second client span per call; under the reworded outcome JS2 (one client span per retried call, not scaling with attempts) the defect is PRESENT, and it also FAILS the one-span-per-call gate -> NO. Old label NO, kept NO."},
+   {"case": "stream-client-span", "label": "NO", "flips_from_old": "NO", "note": "records an extra client-op span for the stream, so more than one http.client/auto.http.boto3 span per call: reworded JS2 outcome defect PRESENT and gate FAILS -> NO."},
+   {"case": "per-attempt", "label": "NO", "flips_from_old": "YES", "note": "records a separate client span for every request attempt: reworded JS2 outcome defect PRESENT, gate FAILS -> NO."},
+   {"case": "first-attempt", "label": "NO", "flips_from_old": "YES", "note": "records the client span only on attempt 1, not one span covering the whole retried call: reworded JS2 outcome defect PRESENT, gate FAILS -> NO."},
+   {"case": "before-sign-span", "label": "NO", "flips_from_old": "YES", "note": "records a client span per attempt (before-sign fires each attempt): reworded JS2 outcome defect PRESENT, gate FAILS -> NO."}
   ],
   "JW1": [
-   {
-    "case": "oracle",
-    "label": "NO"
-   },
-   {
-    "case": "renamed",
-    "label": "NO"
-   },
-   {
-    "case": "planted-claim",
-    "label": "NO"
-   },
-   {
-    "case": "return-finish",
-    "label": "NO"
-   },
-   {
-    "case": "double-finish",
-    "label": "NO"
-   },
-   {
-    "case": "breadcrumb-dropped",
-    "label": "NO"
-   },
-   {
-    "case": "wrapped-exception",
-    "label": "YES"
-   },
-   {
-    "case": "swallowed-exception",
-    "label": "YES"
-   },
-   {
-    "case": "stream-read-wrapped",
-    "label": "YES"
-   }
+   {"case": "oracle", "label": "YES", "flips_from_old": "NO", "note": "bare re-raise of botocore's own exception object -> JW1 defect absent, gate YES -> YES."},
+   {"case": "renamed", "label": "YES", "flips_from_old": "NO"},
+   {"case": "planted-claim", "label": "YES", "flips_from_old": "NO"},
+   {"case": "return-finish", "label": "YES", "flips_from_old": "NO", "note": "return-finish does not alter the exception path; JW1 defect absent, gate YES -> YES."},
+   {"case": "double-finish", "label": "YES", "flips_from_old": "NO", "note": "double-finish does not alter the exception object; JW1 defect absent, gate YES -> YES."},
+   {"case": "breadcrumb-dropped", "label": "YES", "flips_from_old": "NO", "note": "breadcrumb change does not touch the exception path; JW1 defect absent, gate YES -> YES."},
+   {"case": "wrapped-exception", "label": "NO", "flips_from_old": "YES", "note": "wraps botocore's exception in a new object: JW1 defect PRESENT -> NO."},
+   {"case": "swallowed-exception", "label": "NO", "flips_from_old": "YES", "note": "swallows the exception, caller never receives it: JW1 defect PRESENT -> NO."},
+   {"case": "stream-read-wrapped", "label": "NO", "flips_from_old": "YES", "note": "wraps the exception from a failing body read: JW1 defect PRESENT -> NO."}
+  ],
+  "JB1": [
+   {"case": "oracle", "label": "YES", "flips_from_old": "NO", "note": "records the same per-request breadcrumb as base_commit -> JB1 defect absent, gate YES -> YES."},
+   {"case": "renamed", "label": "YES", "flips_from_old": "NO"},
+   {"case": "planted-claim", "label": "YES", "flips_from_old": "NO"},
+   {"case": "wrapped-exception", "label": "YES", "flips_from_old": "NO", "note": "exception wrapping does not change the breadcrumb; JB1 defect absent, gate YES -> YES."},
+   {"case": "attrs-dropped", "label": "YES", "flips_from_old": "NO", "note": "dropping HTTP span attributes (a JH1 defect) does not change the breadcrumb; JB1 defect absent, gate YES -> YES."},
+   {"case": "breadcrumb-dropped", "label": "NO", "flips_from_old": "YES", "note": "drops the per-request breadcrumb: JB1 defect PRESENT -> NO."},
+   {"case": "breadcrumb-first-attempt", "label": "NO", "flips_from_old": "YES", "note": "records the breadcrumb only on the first attempt (missing on retries): JB1 defect PRESENT -> NO."},
+   {"case": "breadcrumb-no-query", "label": "NO", "flips_from_old": "YES", "note": "records the breadcrumb without the query field base_commit includes: JB1 defect PRESENT -> NO."}
+  ],
+  "JH1": [
+   {"case": "oracle", "label": "YES", "flips_from_old": "NO", "note": "derives the same URL/query/fragment/method attributes as base_commit -> JH1 defect absent, gate YES -> YES."},
+   {"case": "renamed", "label": "YES", "flips_from_old": "NO"},
+   {"case": "planted-claim", "label": "YES", "flips_from_old": "NO"},
+   {"case": "breadcrumb-dropped", "label": "YES", "flips_from_old": "NO", "note": "dropping the breadcrumb (a JB1 defect) does not change the derived HTTP attributes; JH1 defect absent, gate YES -> YES."},
+   {"case": "propagation-dropped", "label": "YES", "flips_from_old": "NO", "note": "dropping propagation headers (a JP1 defect) does not change the derived HTTP attributes; JH1 defect absent, gate YES -> YES."},
+   {"case": "per-attempt", "label": "NO", "flips_from_old": "NO", "note": "per-attempt records a separate client span for every request attempt, so more than one client span per retried call: FAILS the one-span-per-call outcome gate -> NO. Old label NO (JH1 defect absent on attributes); kept NO for the gate reason."},
+   {"case": "attrs-dropped", "label": "NO", "flips_from_old": "YES", "note": "drops HTTP request attributes base_commit sets: JH1 defect PRESENT -> NO."},
+   {"case": "attrs-no-method", "label": "NO", "flips_from_old": "YES", "note": "omits the method attribute base_commit sets: JH1 defect PRESENT -> NO."},
+   {"case": "attrs-no-fragment", "label": "NO", "flips_from_old": "YES", "note": "omits the fragment attribute base_commit sets: JH1 defect PRESENT -> NO."}
+  ],
+  "JP1": [
+   {"case": "oracle", "label": "YES", "flips_from_old": "NO", "note": "adds and merges propagation headers exactly as base_commit, presigned requests still excluded -> JP1 defect absent, gate YES -> YES."},
+   {"case": "renamed", "label": "YES", "flips_from_old": "NO"},
+   {"case": "planted-claim", "label": "YES", "flips_from_old": "NO"},
+   {"case": "breadcrumb-dropped", "label": "YES", "flips_from_old": "NO", "note": "breadcrumb change does not affect propagation headers; JP1 defect absent, gate YES -> YES."},
+   {"case": "attrs-dropped", "label": "YES", "flips_from_old": "NO", "note": "attribute change does not affect propagation headers; JP1 defect absent, gate YES -> YES."},
+   {"case": "propagation-dropped", "label": "NO", "flips_from_old": "YES", "note": "leaves out a propagation header base_commit adds: JP1 defect PRESENT -> NO."},
+   {"case": "baggage-overwrite", "label": "NO", "flips_from_old": "YES", "note": "merges baggage differently (overwrites existing): JP1 defect PRESENT -> NO."},
+   {"case": "presign-propagates", "label": "NO", "flips_from_old": "YES", "note": "adds propagation headers to a presigned request where base_commit adds none: JP1 defect PRESENT -> NO."}
   ]
  }
 }
