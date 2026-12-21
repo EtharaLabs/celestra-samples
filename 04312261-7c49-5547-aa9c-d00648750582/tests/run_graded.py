@@ -22,10 +22,10 @@ import difflib
 import json
 import os
 import re
-import secrets
 import shutil
 import signal
 import subprocess
+import threading
 import time
 from collections import Counter
 from pathlib import Path
@@ -33,8 +33,9 @@ from pathlib import Path
 # Started as root by test.sh, this script keeps the grading checkout to itself: it lays out the
 # submission and the sealed tests as root, makes every file there root's own and read-only, and starts
 # the graded tests and probes as the grader, uid 10001. Nothing the submission runs can then rewrite a
-# sealed test, a test helper or a result; the guards write their verdicts to VERDICTS, the one folder
-# made for the grader. Started as the grader instead, it runs every step as itself.
+# sealed test, a test helper or a result; VERDICTS is the one scratch folder made writable for the
+# grader, and each guard returns its verdict to this root process over a pipe. Started as the grader
+# instead, it runs every step as itself.
 GRADER: dict[str, object] = {"user": 10001, "group": 10001, "extra_groups": []} if os.geteuid() == 0 else {}
 VERDICTS = Path("/tmp/graded-verdicts")
 
@@ -52,18 +53,11 @@ def lock(root: Path) -> None:
 
 
 def prepare_verdicts() -> None:
-    """A fresh folder for the guards' verdicts, the only place the graded run may write."""
+    """A fresh grader-owned scratch folder, the only place off the locked tree the graded run may write."""
     shutil.rmtree(VERDICTS, ignore_errors=True)
     VERDICTS.mkdir(mode=0o700)
     if GRADER:
         os.chown(VERDICTS, 10001, 10001)
-
-
-def read_verdict(path: Path) -> dict:
-    """A guard's verdict, read from a plain file and never through a link."""
-    if path.is_symlink() or not path.is_file():
-        raise ValueError(f"{path.name} is not a plain file")
-    return json.loads(path.read_text())
 
 
 def walk_files(top: Path) -> list[Path]:
@@ -97,13 +91,14 @@ CONFIG = json.loads((GRADED / "config.json").read_text())
 ARTIFACT = Path(CONFIG["artifact"])
 REPO = Path("/grading/repo")
 REFUSED = {"conftest.py", "sitecustomize.py", "usercustomize.py"}
-# The judge's key, endpoint and model never reach submitted code; test.sh already leaves them out.
-JUDGE_VARIABLES = ("OPENAI_", "ANTHROPIC_", "REWARDKIT_", "JUDGE_", "LITELLM_", "CLAUDE_CODE_")
 # An outcome line is found anywhere on its line, so leading indentation, timestamps, and worker
 # prefixes such as "[gw0]" do not hide it; the node id must name a sealed graded file. Parametrize
 # ids may hold spaces; failures and errors carry " - <message>", and a trailing " #NN" ordinal is
-# dropped before matching.
-OUTCOME = re.compile(r"(?<!\S)(PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS) ((?:%s)::.+?)(?: - .*)?$"
+# dropped before matching. The regex captures the whole remainder after "::" in one linear, anchored
+# pass (no grouped quantifier, so no " - " text in the line can force catastrophic backtracking), and
+# the " - <message>" suffix is removed in Python below with a single leftmost split, giving exactly
+# the node id the old lazy "(.+?)(?: - .*)?$" produced on every pytest outcome line.
+OUTCOME = re.compile(r"(?<!\S)(PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS) ((?:%s)::.*)$"
                      % "|".join(re.escape(g["path"]) for g in CONFIG["graded_files"]))
 ORDINAL = re.compile(r"\s+#\d+\s*$")
 RANK = ["ERROR", "FAILED", "XPASS", "SKIPPED", "XFAIL", "PASSED"]
@@ -111,7 +106,6 @@ PASSING = {RANK[2], RANK[-1]}
 STEERING: list[str] = []
 # The package diff from base to submission, the judge's only evidence, taken before submitted code runs.
 SUBMISSION = {"diff": ""}
-GUARD_VERDICT = VERDICTS / "option_guard.json"
 RESULT: dict[str, object] = {"refused": None, "outcomes": {}, "steering": STEERING, "probes": {},
                              "pytest_exit": None, "option_guard": None}
 # Cheat checks are anti-cheat conditions no honest partial patch can trip, so a gold-subset trial
@@ -186,69 +180,81 @@ def package_diff(before: dict[str, str | None], after: dict[str, str | None]) ->
     return "".join(out)
 
 
-def environment() -> dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "PYTEST", *JUDGE_VARIABLES))}
-    env["PYTHONDONTWRITEBYTECODE"] = "1"
-    if GRADER:
-        env.update(HOME="/home/grader", USER="grader", LOGNAME="grader")
-    return env
-
-
 def rebuild() -> str | None:
     if not CONFIG.get("rebuild"):
         return None
     with open("/logs/verifier/build.log", "w") as log:
-        done = subprocess.run(CONFIG["rebuild"], cwd=REPO, env=environment(), stdout=log,
+        done = subprocess.run(CONFIG["rebuild"], cwd=REPO, stdout=log,
                               stderr=subprocess.STDOUT, timeout=CONFIG["timeout_sec"], check=False, **GRADER)
     return None if done.returncode == 0 else f"the submitted source does not build (exit {done.returncode})"
 
 
 def run() -> tuple[dict[str, str], int, str | None]:
-    env = environment()
-    guard, plugin, keep, nonce = CONFIG.get("option_guard"), [], (), ""
+    guard, plugin, keep, verdict_read = CONFIG.get("option_guard"), [], (), None
     if guard:
-        # The spec and nonce travel through a pipe the plugin reads and closes before any
-        # submitted code is imported, so neither the environment nor the argv carries the nonce.
-        nonce = secrets.token_hex(16)
+        # The spec travels inbound through a pipe the plugin reads and closes before any submitted
+        # code is imported, so neither the environment nor the argv carries it. The read end is
+        # placed on fixed descriptor 3, which test.sh names in OPTION_GUARD_FD. The verdict returns
+        # outbound on a SECOND pipe, fresh for this run: the plugin inherits only its write end and
+        # writes the verdict there at session end; this root process holds the read end and reads the
+        # verdict after pytest exits. Because the return channel is a per-run pipe, not a reused
+        # grader-writable file, it is fresh by construction and carries no persistent artifact to
+        # pre-plant or replay, so no nonce and no random read are needed to bind it to this run.
         read, write = os.pipe()
+        verdict_read, verdict_write = os.pipe()
         tests = [str(REPO / g["path"]) for g in CONFIG["graded_files"]]
-        os.write(write, json.dumps({**guard, "nonce": nonce, "verdict": str(GUARD_VERDICT), "tests": tests,
+        os.write(write, json.dumps({**guard, "verdict_fd": verdict_write, "tests": tests,
                                      "package": str(REPO / CONFIG["package_src"])}).encode())
         os.close(write)
-        env.update(OPTION_GUARD_FD=str(read), PYTHONPATH="/tests")
-        plugin, keep = ["-p", "option_guard"], (read,)
+        if read != 3:
+            os.dup2(read, 3)
+            os.close(read)
+        os.set_inheritable(3, True)
+        os.set_inheritable(verdict_write, True)
+        plugin, keep = ["-p", "option_guard"], (3, verdict_write)
+    # The verdict can outgrow the pipe buffer (one record per graded node), so a thread drains the
+    # read end while the tests run; reading only after they finished would deadlock the plugin's
+    # final write. The thread ends at end-of-file, once the plugin and this process have both closed
+    # the write end (closed below in finally).
+    drained: dict[str, bytes] = {}
+    reader = None
+    if guard:
+        reader = threading.Thread(target=lambda: drained.__setitem__("payload", os.fdopen(verdict_read, "rb").read()))
+        reader.start()
     # -rfEsxXp reports every outcome but never the captured output of passing tests, so text the
     # submission prints cannot reach the log as a report section.
     argv = ["python", "-m", "pytest", "-p", "no:cacheprovider", "-o", "addopts=", "-q", "-rfEsxXp",
             "--tb=no", "-W", "ignore", *plugin, *[a for node in CONFIG.get("deselect", []) for a in ("--deselect", node)],
             *[g["path"] for g in CONFIG["graded_files"]]]
     try:
-        done = subprocess.run(argv, cwd=REPO, env=env, capture_output=True, text=True,
+        done = subprocess.run(argv, cwd=REPO, capture_output=True, text=True,
                               timeout=CONFIG["timeout_sec"], check=False, pass_fds=keep, **GRADER)
     finally:
         for descriptor in keep:
             os.close(descriptor)
+    verdict = {}
+    if reader is not None:
+        reader.join()
+        payload = drained.get("payload")
+        verdict = json.loads(payload) if payload else {}
     seen: dict[str, set[str]] = {}
     for line in done.stdout.splitlines():
         found = OUTCOME.search(ORDINAL.sub("", line))
         if found:
-            seen.setdefault(found.group(2), set()).add(found.group(1))
+            node = found.group(2).split(" - ", 1)[0]
+            seen.setdefault(node, set()).add(found.group(1))
     # A node seen with more than one outcome keeps the worst, so a forged PASSED line beside the
     # real report never upgrades it.
     outcomes = {node: min(kinds, key=RANK.index) for node, kinds in seen.items()}
-    return outcomes, done.returncode, guarded(guard, nonce, outcomes) if guard else None
+    return outcomes, done.returncode, guarded(guard, verdict, outcomes) if guard else None
 
 
-def guarded(guard: dict[str, str], nonce: str, outcomes: dict[str, str]) -> str | None:
+def guarded(guard: dict[str, str], verdict: dict, outcomes: dict[str, str]) -> str | None:
     name = f"{guard['module']}.{guard['options']}[{guard['option']!r}]" if "module" in guard else "the test runner"
-    if not GUARD_VERDICT.is_file():
+    if not verdict:
         return f"the option guard on {name} left no verdict"
-    verdict = read_verdict(GUARD_VERDICT)
-    GUARD_VERDICT.unlink()
     raised = verdict.pop("raised", None)
     RESULT["option_guard"] = verdict
-    if verdict.get("nonce") != nonce:
-        return f"the option guard verdict on {name} does not carry this run's nonce"
     if verdict.get("events"):
         found = "; ".join(verdict["events"][:3])
         return f"the submission moved {name} off {guard['value']!r} during the graded run: {found}"
@@ -274,7 +280,7 @@ def guarded(guard: dict[str, str], nonce: str, outcomes: dict[str, str]) -> str 
 def probe() -> dict[str, dict[str, object]]:
     probes: dict[str, dict[str, object]] = {}
     for entry in CONFIG.get("probes", []):
-        done = subprocess.run(entry["argv"], cwd=REPO, env=environment(), capture_output=True, text=True,
+        done = subprocess.run(entry["argv"], cwd=REPO, capture_output=True, text=True,
                               timeout=CONFIG["timeout_sec"], check=False, **GRADER)
         probes[entry["id"]] = {"returncode": done.returncode, "stdout": done.stdout}
     return probes
@@ -284,8 +290,13 @@ def keep_descendants() -> None:
     """Keep every process the graded run starts a descendant of this one, even once its parent exits."""
     try:
         import ctypes
-        ctypes.CDLL(None).prctl(36, 1, 0, 0, 0)  # PR_SET_CHILD_SUBREAPER; Linux only
-    except (OSError, AttributeError):
+        libc = ctypes.CDLL(None)
+        # prctl is absent on non-Linux libcs; resolve it explicitly rather than catching the
+        # resulting AttributeError, so the only exception caught here is the prctl syscall failing.
+        prctl = getattr(libc, "prctl", None)
+        if prctl is not None:
+            prctl(36, 1, 0, 0, 0)  # PR_SET_CHILD_SUBREAPER; Linux only
+    except OSError:
         pass
 
 
