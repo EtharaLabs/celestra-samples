@@ -1,9 +1,11 @@
 """A pytest plugin that keeps the test runner and its assertion helpers honest during the graded run.
 
-run_graded.py loads it with ``-p runner_guard`` and hands it the guard spec and a nonce through a
-pipe it closes after reading. The plugin's state, the nonce, its record of what each test raised,
-and its check functions live only in closures, never in a module attribute, so a submission that
-takes this module from ``sys.modules`` reaches nothing it can clear, read, or replace. The hooks
+run_graded.py loads it with ``-p runner_guard`` and hands it the guard spec through a pipe it closes
+after reading. The spec names the write end of a second, per-run pipe, the verdict return channel,
+which the plugin dups to a private fd and whose named fd it closes before any submitted code runs.
+The plugin's state, the return fd, its record of what each test raised, and its check functions live
+only in closures, never in a module attribute, so a submission that takes this module from
+``sys.modules`` reaches nothing it can clear, read, or replace. The hooks
 pytest registered are those closures; rebinding the module's names afterwards changes nothing
 pytest calls.
 
@@ -33,8 +35,8 @@ in the sealed helper file. Every phase report re-checks the record and the hook 
 every teardown also re-checks the modules swept above and the graded test modules' own references
 to the recorded helpers. Independently of the report pytest prints, the plugin records whether
 each phase of each test raised, from the call pytest made; the verdict carries that record so
-run_graded.py can refuse a test the log calls passed that raised. The verdict, keyed by the nonce,
-is written at session end. Code in the same process can still reach a closure's cells: the guard
+run_graded.py can refuse a test the log calls passed that raised. The verdict is written to the
+return pipe at session end. Code in the same process can still reach a closure's cells: the guard
 catches tampering with pytest, its plugins, the runner, the helpers or the tests, not code written
 against the guard itself.
 """
@@ -391,7 +393,14 @@ def _plugin():
         descriptor = _int(_os.environ.pop("RUNNER_GUARD_FD"))
         with _os.fdopen(descriptor, "rb") as pipe:
             spec = _json.loads(pipe.read())
-        state.update(spec=spec, tests={_str(_Path(p).resolve()) for p in spec["tests"]}, raised={},
+        # The verdict returns on a pipe whose write end the runner inherited into this process on the
+        # fd the spec names. Dup it to a private fd and close the fd the spec named, before any
+        # conftest or submitted package is imported: the live return fd then lives only in this
+        # closure's state, never at the known number submitted code could write to forge a verdict.
+        verdict_fd = _os.dup(_int(spec["verdict_fd"]))
+        _os.close(_int(spec["verdict_fd"]))
+        state.update(spec=spec, verdict_fd=verdict_fd,
+                     tests={_str(_Path(p).resolve()) for p in spec["tests"]}, raised={},
                      tampered=[], node=None, config=early_config, late={}, audit=[], audit_count=[0],
                      auditing=False, modules_run=[], test_codes={})
         # Recorded before the conftest or the package is imported, so nothing a submission
@@ -461,10 +470,11 @@ def _plugin():
     def pytest_sessionfinish(session, exitstatus):
         state["tampered"].extend(f"session end: {key}" for key in runner_changed() + sweep_changed())
         tampered = state["audit"] + state["tampered"]
-        verdict = {"nonce": state["spec"]["nonce"], "holds": not tampered, "tampered": tampered[:20],
+        verdict = {"holds": not tampered, "tampered": tampered[:20],
                    "tampered_count": state["audit_count"][0] + _len(state["tampered"]),
                    "raised": {node: _any(phases) for node, phases in _sorted(state["raised"].items())}}
-        _Path(state["spec"]["verdict"]).write_text(_json.dumps(verdict, indent=1, sort_keys=True))
+        _os.write(state["verdict_fd"], _json.dumps(verdict, indent=1, sort_keys=True).encode())
+        _os.close(state["verdict_fd"])
 
     return (pytest_load_initial_conftests, pytest_collection_finish, pytest_runtest_makereport,
             pytest_runtest_protocol, pytest_sessionfinish)

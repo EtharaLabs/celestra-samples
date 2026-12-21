@@ -1,0 +1,6 @@
+Lib/fontTools/ttLib/tables/otTables.py
+Lib/fontTools/ttLib/tables/otConverters.py
+Lib/fontTools/ttLib/tables/otData.py
+solution/NOTICE
+solution/judge-controls/check.json
+solution/judge-controls/labels.json

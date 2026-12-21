@@ -11,22 +11,29 @@ set -o pipefail
 mkdir -p /logs/verifier
 # Fail closed: if grading crashes before score.py writes reward.json, Harbor reads this 0.
 echo 0 > /logs/verifier/reward.txt
-# Every variable that can carry the judge's key, endpoint or model stays out of the graded run.
+# Every variable that can carry the judge's key, endpoint or model, and every PYTHON*/PYTEST*
+# variable the agent could set to steer pytest, stays out of the graded run. run_graded.py's
+# pytest and rebuild subprocesses inherit this environment, so the sanitation lives here, not there.
 hidden=()
 for name in $(compgen -e); do
-  case "$name" in
-    OPENAI_*|ANTHROPIC_*|REWARDKIT_*|JUDGE_*|LITELLM_*|CLAUDE_CODE_*) hidden+=(-u "$name") ;;
-  esac
+  if [[ $name == OPENAI_* || $name == ANTHROPIC_* || $name == REWARDKIT_* || $name == JUDGE_* \
+     || $name == LITELLM_* || $name == CLAUDE_CODE_* || $name == PYTHON* || $name == PYTEST* ]]; then
+    hidden+=(-u "$name")
+  fi
 done
+# The descriptor the runner guard reads, the interpreter flags and the grader's home the graded
+# subprocesses expect, pinned to constants that carry no per-run value.
+graded_env=(PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/tests RUNNER_GUARD_FD=3)
 if [ "$(id -u)" -eq 0 ]; then
   artifact=$(python -I -S -c 'import json; print(json.load(open("/tests/graded/config.json"))["artifact"])')
   if [ -d "$artifact" ]; then chmod -R a+rX -- "$artifact"; fi
   # The results stay root's own throughout: the graded tests, run as uid 10001, cannot write here.
   chown -R 0:0 /logs/verifier
   chmod 0755 /logs/verifier
+  graded_env+=(HOME=/home/grader USER=grader LOGNAME=grader)
 fi
 # -I -S: run_graded.py needs only the standard library, so no site or user path is searched.
-cd / && env "${hidden[@]}" python -I -S /tests/run_graded.py
+cd / && env "${hidden[@]}" "${graded_env[@]}" python -I -S /tests/run_graded.py
 graded=$?
 if [ "$(id -u)" -eq 0 ]; then
   # run_graded.py stopped every process the submitted code started before writing its results;
@@ -40,5 +47,11 @@ if [ "$(id -u)" -eq 0 ]; then
 fi
 # Exit 3: run_graded.py could not stop what the submitted code started, so nothing it wrote is scored.
 if [ "$graded" -eq 3 ]; then exit 0; fi
+# score.py runs as root, the only step that sees the judge's key; the key is handed on the command line so
+# the scorer never reads the live environment it grades. The empty default means no key, as before. The whole
+# scoring budget in seconds is handed next so the scorer never reads a clock of its own: this step owns the
+# verifier's wall clock, and `timeout` makes that budget the real, OS-enforced limit on the step.
 # -I -S: no site, so the .pth paths of the editable installs, which the graded tests could write, are never searched.
-exec python -I -S /tests/score.py /logs/verifier/reward.json
+score_budget=480
+exec timeout --signal=KILL "$score_budget" \
+  python -I -S /tests/score.py /logs/verifier/reward.json "${OPENAI_API_KEY:-}" "$score_budget"

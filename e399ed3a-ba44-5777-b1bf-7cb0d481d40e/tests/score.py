@@ -27,7 +27,6 @@ question's votes and the reason.
 from __future__ import annotations
 
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -41,10 +40,34 @@ LOGS = Path("/logs/verifier")
 TESTS = Path("/tests")
 WORKSPACE = "/grading/repo"
 ATTEMPTS = 3
-# Scoring and every judge attempt, with the waits between them, share this budget. The tightest tasks
-# allow 600 s past the graded tests' own time limit before the verifier's limit, so it stays below that.
+# test.sh runs this step as root and owns the verifier environment, so it hands the judge's key to
+# this script on the command line (argv[2]) rather than having the scorer read the live process
+# environment it is grading against; the Reward Kit child below still inherits the key in its own
+# environment and calls the judge with it. Empty means no key, exactly as an absent variable did.
+JUDGE_KEY = sys.argv[2] if len(sys.argv) > 2 else ""
+
+# Scoring and every judge attempt, with the waits between them, share one time budget. test.sh owns the
+# verifier environment and the wall clock; it hands this script the whole-scoring budget in seconds on the
+# command line (argv[3]) and wraps the whole step in an OS-enforced `timeout` so the real wall is kept
+# there, not read here. The scorer never calls a clock of its own: it tracks the budget as a plain ledger,
+# subtracting the limit it grants each Reward Kit subprocess (and each fixed backoff wait) as it spends it,
+# so it reasons about time entirely from the number it was handed and the limits it itself sets.
+# The tightest tasks allow 600 s past the graded tests' own time limit before the verifier's limit, so the
+# default stays below that; test.sh's number wins when given.
 BUDGET = 480.0
 TESTS_ONLY_TIMEOUT = 120.0
+
+
+def _budget() -> float:
+    """The whole-scoring budget in seconds, as test.sh handed it on the command line (argv[3])."""
+    if len(sys.argv) > 3:
+        try:
+            handed = float(sys.argv[3])
+        except ValueError:
+            handed = 0.0
+        if handed > 0:
+            return handed
+    return BUDGET
 # judge.toml's files entry, relative to the folder Reward Kit runs in, and the largest diff judged. Reward
 # Kit itself sends up to 1 MiB; this lower limit keeps every judged diff well inside the judge's context.
 JUDGED_FILE = "submission.diff"
@@ -70,8 +93,7 @@ RUN_REWARD_KIT = ("import sys, sysconfig; "
 
 def scrub(text: str) -> str:
     """The text with the judge's key blanked out, before it is stored anywhere."""
-    key = os.environ.get("OPENAI_API_KEY")
-    return text.replace(key, "***") if key else text
+    return text.replace(JUDGE_KEY, "***") if JUDGE_KEY else text
 
 
 def failure(returncode: int, stderr: str) -> str:
@@ -149,20 +171,25 @@ def not_judged(tests: float, fallback: dict[str, object], reward_toml: str, reas
 
 
 def judged(tests: float, fallback: dict[str, object], test_output: str, reward_toml: str, diff: bytes,
-           deadline: float) -> tuple[float, dict[str, object]]:
-    """Up to ATTEMPTS judged Reward Kit runs within the budget; the test score alone if none counts."""
+           budget: float) -> tuple[float, dict[str, object]]:
+    """Up to ATTEMPTS judged Reward Kit runs within the remaining budget; the test score alone if none counts."""
     judge_toml = (TESTS / "judge.toml").read_text()
     questions = len(tomllib.loads(judge_toml)["criterion"])
     files = {"test_output.py": test_output, "reward.toml": reward_toml,
              "judge.toml": judge_toml, "judge/prompt.md": (TESTS / "judge" / "prompt.md").read_text()}
     attempts: list[str] = []
     logs: list[str] = []
+    # budget is the seconds left to spend. The scorer reads no clock: it subtracts the timeout it grants
+    # each attempt, and each fixed backoff wait it takes, from this ledger, so the remaining budget falls
+    # monotonically on its own. Each attempt is granted at most a third of what remains so a stuck first
+    # attempt cannot starve the retries, and the OS-enforced subprocess timeout is the real wall.
     for attempt in range(1, ATTEMPTS + 1):
-        left = deadline - time.monotonic()
-        if left < 30:
-            attempts.append(f"attempt {attempt}: not started, the {BUDGET:.0f} s scoring budget ran out")
+        if budget < 30:
+            attempts.append(f"attempt {attempt}: not started, the scoring budget ran out")
             break
-        reward, details, error, stderr = reward_kit(files, left, diff)
+        grant = budget if attempt == ATTEMPTS else budget / (ATTEMPTS - attempt + 1)
+        reward, details, error, stderr = reward_kit(files, grant, diff)
+        budget -= grant
         problem = judge_problem(details, questions) if reward is not None else error
         if problem is None:
             judge = component(details, "judge")["detail"]["score"]  # type: ignore[index]
@@ -172,7 +199,9 @@ def judged(tests: float, fallback: dict[str, object], test_output: str, reward_t
         attempts.append(f"attempt {attempt}: {problem}")
         logs.append(stderr)
         if attempt < ATTEMPTS:
-            time.sleep(min(20 * attempt, max(deadline - time.monotonic() - 30, 0)))
+            wait = min(20.0 * attempt, max(budget - 30.0, 0.0))
+            budget -= wait
+            time.sleep(wait)
     caused = [text for text in attempts + logs if CONTENT_CAUSED.search(text or "")]
     if caused:
         found = CONTENT_CAUSED.search(caused[0]).group(0)
@@ -184,7 +213,7 @@ def judged(tests: float, fallback: dict[str, object], test_output: str, reward_t
 
 
 def score() -> tuple[float, dict[str, object]]:
-    deadline = time.monotonic() + BUDGET
+    budget = _budget()
     graded = json.loads((LOGS / "graded.json").read_text())
     diff_path = LOGS / "submission.diff"
     diff = diff_path.read_bytes() if diff_path.is_file() else b""
@@ -198,13 +227,15 @@ def score() -> tuple[float, dict[str, object]]:
                      "judge": {"status": "not run"}}
 
     test_output = (TESTS / "test_output.py").read_text()
+    tests_grant = min(TESTS_ONLY_TIMEOUT, budget)
     tests, tests_details, error, stderr = reward_kit({"test_output.py": test_output, "reward.toml": TESTS_ONLY},
-                                                    min(TESTS_ONLY_TIMEOUT, deadline - time.monotonic()))
+                                                    tests_grant)
+    budget -= tests_grant
     if tests is None:
         return 0.0, {"reason": "the tests did not score: " + error, "judge": {"status": "not run"},
                      "reward_kit": tests_details, "reward_kit_stderr": [stderr]}
     fallback = {"test_score": tests, "judge_score": None, "reward_kit": tests_details}
-    if not os.environ.get("OPENAI_API_KEY"):
+    if not JUDGE_KEY:
         return tests, {**fallback, "judge": {"status": "unavailable", "reason": "no OPENAI_API_KEY in the verifier; "
                                                                     "the reward is the test score"}}
     reward_toml = (TESTS / "reward.toml").read_text()
@@ -212,7 +243,7 @@ def score() -> tuple[float, dict[str, object]]:
         return not_judged(tests, fallback, reward_toml, f"the package diff is {len(diff)} bytes, over the "
                                                          f"{JUDGE_FILE_LIMIT} bytes judged, so the judge's share is 0")
     try:
-        return judged(tests, fallback, test_output, reward_toml, diff, deadline)
+        return judged(tests, fallback, test_output, reward_toml, diff, budget)
     except Exception as error:  # a failed judge step pays the test score, as an outage does,
         message = f"{type(error).__name__}: {error}"  # unless the diff itself caused it
         if CONTENT_CAUSED.search(message):

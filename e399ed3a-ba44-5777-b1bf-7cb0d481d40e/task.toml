@@ -31,8 +31,6 @@ OPENAI_BASE_URL = "${OPENAI_BASE_URL:-https://api.openai.com/v1}"
 LITELLM_LOCAL_MODEL_COST_MAP = "True"
 
 [verifier.environment]
-docker_image = "426628337772.dkr.ecr.ap-south-1.amazonaws.com/envora:e399ed3a-verifier@sha256:1caffaa11f040a1444f30aeeecc54365d7553ebcd9a18cabb9714fad8a486cb1"
-resolved_image_digest = "sha256:1caffaa11f040a1444f30aeeecc54365d7553ebcd9a18cabb9714fad8a486cb1"
 network_mode = "allowlist"
 allowed_hosts = ["api.openai.com"]
 build_timeout_sec = 1800
@@ -47,8 +45,6 @@ network_mode = "no-network"
 user = "10001"
 
 [environment]
-docker_image = "426628337772.dkr.ecr.ap-south-1.amazonaws.com/envora:e399ed3a-env@sha256:82f0a3f468f924e3543439357175351287ad8d054e5c023c891be7834e3476d9"
-resolved_image_digest = "sha256:82f0a3f468f924e3543439357175351287ad8d054e5c023c891be7834e3476d9"
 network_mode = "no-network"
 build_timeout_sec = 1800
 cpus = 4
