@@ -5,7 +5,6 @@ artifacts = [
     { source = "/app/pypsa", destination = "workspace", exclude = [
         ".git",
         "__pycache__",
-        ".venv",
     ] },
 ]
 
@@ -24,30 +23,19 @@ keywords = [
 ]
 
 [metadata]
-harbor_release = "0.24.0"
 null_floor = 0.0
 discrimination_weight = 0.5
 platforms = ["linux/amd64", "linux/arm64"]
 
 [verifier]
 timeout_sec = 3600
-network_mode = "allowlist"
-allowed_hosts = ["api.openai.com"]
+network_mode = "no-network"
 environment_mode = "separate"
-# test.sh starts as root: it makes the submission readable, runs the tests as uid 10001
-# without the judge variables, then scores the run and calls the judge as root.
+# test.sh starts as root only to make the submission readable, then grades as uid 10001.
 user = "root"
 
-[verifier.env]
-OPENAI_API_KEY = "${OPENAI_API_KEY:-}"
-OPENAI_BASE_URL = "${OPENAI_BASE_URL:-https://api.openai.com/v1}"
-LITELLM_LOCAL_MODEL_COST_MAP = "True"
-
 [verifier.environment]
-docker_image = "426628337772.dkr.ecr.ap-south-1.amazonaws.com/envora:98258d6a-verifier@sha256:f642c5e26ec91d0452450e2883c20c30b177714f9c86f163ab795fcf3bce781e"
-resolved_image_digest = "sha256:f642c5e26ec91d0452450e2883c20c30b177714f9c86f163ab795fcf3bce781e"
-network_mode = "allowlist"
-allowed_hosts = ["api.openai.com"]
+network_mode = "no-network"
 build_timeout_sec = 1800
 cpus = 2
 memory_mb = 8192
@@ -60,8 +48,6 @@ network_mode = "no-network"
 user = "10001"
 
 [environment]
-docker_image = "426628337772.dkr.ecr.ap-south-1.amazonaws.com/envora:98258d6a-env@sha256:e0313a01d8ad7181bb4a27a411e4725d6d19c11528fbb17402849d2272ceb34e"
-resolved_image_digest = "sha256:e0313a01d8ad7181bb4a27a411e4725d6d19c11528fbb17402849d2272ceb34e"
 network_mode = "no-network"
 build_timeout_sec = 1800
 cpus = 4

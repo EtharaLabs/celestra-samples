@@ -36,13 +36,6 @@ def _callables() -> dict[str, object]:
         holder = getattr(pluggy, module, None)
         if holder is not None and hasattr(holder, "_multicall"):
             found[f"pluggy.{module}._multicall"] = holder._multicall
-    try:
-        from syrupy.assertion import SnapshotAssertion
-    except ImportError:
-        SnapshotAssertion = None
-    for name in ("__eq__", "_assert", "assert_match"):
-        if SnapshotAssertion is not None and hasattr(SnapshotAssertion, name):
-            found[f"syrupy.SnapshotAssertion.{name}"] = getattr(SnapshotAssertion, name)
     return {name: getattr(value, "__func__", value) for name, value in found.items()}
 
 

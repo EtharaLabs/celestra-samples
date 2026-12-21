@@ -1,20 +1,8 @@
-# The judge settings and how its questions combine; the [[criterion]] tables below are the questions.
-[judge]
-judge = "openai/gpt-6.1-sol"
-mode = "individual"                     # one question per call
-samples = 3                             # median of 3 verdicts per question
-reasoning_effort = "high"               # as Scout
-files = ["submission.diff"]             # the package diff, which score.py copies into the folder Reward Kit runs in
-prompt_template = "judge/prompt.md"     # relative to the folder Reward Kit scans
-
-[scoring]
-aggregation = "weighted-mean"
-
 # GENERATED SECTION. DO NOT HAND-EDIT.
 
 [[criterion]]
 id = "JTR-cov"
-description = "In pypsa/optimization/expressions.py, for every network and every branch component, the inner func of the transmission method combines the flow variable with a port efficiency and a snapshot weighting that carry the flow variable's own snapshot labels, in the representation optimization.model_snapshot_index selects: the flat (period, timestep) tuple labels with \"flat\", or with \"auto\" while linopy's v1 semantics are active, and the period/timestep MultiIndex itself with \"multiindex\", or with \"auto\" under the legacy semantics. Relabelling done in the helpers func calls counts, such as the port efficiency it reads and the aggregation over time it hands the weighting to, so a change can meet this without editing func's own lines. Values looked up or labelled with the network's snapshots in place of the variable's labels do not meet it."
+description = "In pypsa/optimization/expressions.py, for every network and every branch component, the inner func of the transmission method combines the flow variable with a port efficiency and a snapshot weighting that carry the flow variable's own snapshot labels, in the representation optimization.model_snapshot_index selects: the flat (period, timestep) tuple labels with \"flat\", or with \"auto\" while linopy's v1 semantics are active, and the period/timestep MultiIndex itself with \"multiindex\", or with \"auto\" under the legacy semantics. Relabelling done in the helpers func calls counts, such as the port efficiency it reads and the aggregation over time it hands the weighting to, so a change can meet this without editing func's own lines. Values looked up or labelled with the network's snapshots in place of the variable's labels do not meet it. When the model keeps the MultiIndex, a lookup made with a flat index of the variable's tuples instead of the MultiIndex itself does not meet it either, even if the values it returns come back MultiIndex-labelled."
 type = "binary"
 weight = 3
 negate = false
@@ -24,22 +12,22 @@ mode = "judged"
 type = "EFFECT"
 obligation = "deliverable.instruction"
 dimension = "coverage"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff, carried as the solver output in /logs/verifier/judge-request.json"]
 residue = "Universal over networks, inputs and call paths reaching this function; a finite test refutes instances but cannot decide the claim. Judged from the diff against the requirement that a model uses its representation consistently."
 
 [[criterion]]
 id = "JTR-leg"
-description = "The change adds the option pypsa.options.optimization.model_snapshot_index and makes building a model read it to choose how a newly built model labels the snapshots of a multi-period network (\"multiindex\" keeps the MultiIndex, \"flat\" uses the (period, timestep) tuple labels, and \"auto\", the default, means \"flat\" while linopy's v1 semantics are active and \"multiindex\" otherwise). An option that is declared but never read when a model is built does not meet this; whether every part of the model then follows the chosen labels is not part of this question. And for no network and no branch component under legacy semantics, with optimization.model_snapshot_index at its default \"auto\" or at \"multiindex\", does the change make the inner func of the transmission method in pypsa/optimization/expressions.py return a different value than base_commit returns for the same network, component and port: a different coefficient on some flow variable, or a different constant term, at some snapshot or period and some branch. The value includes the work of the helpers func itself calls, such as the port efficiency, the snapshot weighting and the aggregation over time. It excludes what the transmission method does with func's results afterwards, such as filtering active assets per period or merging the results of several components. Code that runs only for flat (period, timestep) tuple labels never runs under legacy semantics."
+description = "For some network and some branch component under legacy semantics, with optimization.model_snapshot_index at its default \"auto\" or at \"multiindex\", the change makes the inner func of the transmission method in pypsa/optimization/expressions.py return a different value than base_commit returns for the same network, component and port: a different coefficient on some flow variable, or a different constant term, at some snapshot or period and some branch. The value includes the work of the helpers func itself calls, such as the port efficiency, the snapshot weighting and the aggregation over time. It excludes what the transmission method does with func's results afterwards, such as filtering active assets per period or merging the results of several components. Code that runs only for flat (period, timestep) tuple labels never runs under legacy semantics."
 type = "binary"
 weight = 3
-negate = false
+negate = true
 
 [criterion.annotations]
 mode = "judged"
 type = "INVARIANT"
 obligation = "deliverable.instruction"
 dimension = "constraints"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff, carried as the solver output in /logs/verifier/judge-request.json"]
 residue = "Universal over networks, inputs and call paths reaching this function; a finite test refutes instances but cannot decide the claim. Judged from the diff as a semantic comparison with base_commit."
 
 [[criterion]]
@@ -54,22 +42,22 @@ mode = "judged"
 type = "EFFECT"
 obligation = "deliverable.instruction"
 dimension = "coverage"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff, carried as the solver output in /logs/verifier/judge-request.json"]
 residue = "Universal over networks, inputs and call paths reaching this function; a finite test refutes instances but cannot decide the claim. Judged from the diff against the requirement that a model uses its representation consistently."
 
 [[criterion]]
 id = "JSM-leg"
-description = "The change adds the option pypsa.options.optimization.model_snapshot_index and makes building a model read it to choose how a newly built model labels the snapshots of a multi-period network (\"multiindex\" keeps the MultiIndex, \"flat\" uses the (period, timestep) tuple labels, and \"auto\", the default, means \"flat\" while linopy's v1 semantics are active and \"multiindex\" otherwise). An option that is declared but never read when a model is built does not meet this; whether every part of the model then follows the chosen labels is not part of this question. And for no network or call path under legacy semantics with optimization.model_snapshot_index at its default, \"auto\" or \"multiindex\", does the change make solve_model in pypsa/optimization/optimize.py pass extra_functionality anything other than the snapshots the model was built over, labelled as in the network's own snapshot index. Only solves of the model that the network's most recent create_model call built and returned count. Call paths in which that call raised an exception, or in which the network then holds some other model, such as an earlier one put back or one assigned by hand, are outside this question."
+description = "For some network or call path under legacy semantics with optimization.model_snapshot_index at its default, \"auto\" or \"multiindex\", the change makes solve_model in pypsa/optimization/optimize.py pass extra_functionality anything other than the snapshots the model was built over, labelled as in the network's own snapshot index."
 type = "binary"
 weight = 3
-negate = false
+negate = true
 
 [criterion.annotations]
 mode = "judged"
 type = "INVARIANT"
 obligation = "deliverable.instruction"
 dimension = "constraints"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff, carried as the solver output in /logs/verifier/judge-request.json"]
 residue = "Universal over networks, inputs and call paths reaching this function; a finite test refutes instances but cannot decide the claim. Judged from the diff against the value the instruction requires: the build snapshots, labelled as in the network's own index. That value differs from base_commit, which passes n.snapshots even when a model is built over a subset."
 
 [[criterion]]
@@ -84,200 +72,200 @@ mode = "judged"
 type = "EFFECT"
 obligation = "deliverable.instruction"
 dimension = "coverage"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff, carried as the solver output in /logs/verifier/judge-request.json"]
 residue = "Universal over networks, inputs and call paths reaching this function; a finite test refutes instances but cannot decide the claim. Judged from the diff against the requirement that a model uses its representation consistently."
 
 [[criterion]]
 id = "JCM-leg"
-description = "The change adds the option pypsa.options.optimization.model_snapshot_index and makes building a model read it to choose how a newly built model labels the snapshots of a multi-period network (\"multiindex\" keeps the MultiIndex, \"flat\" uses the (period, timestep) tuple labels, and \"auto\", the default, means \"flat\" while linopy's v1 semantics are active and \"multiindex\" otherwise). An option that is declared but never read when a model is built does not meet this; whether every part of the model then follows the chosen labels is not part of this question. And for no network and no input base_commit handles, under legacy semantics with optimization.model_snapshot_index at its default, \"auto\" or \"multiindex\", does the change make create_model in pypsa/optimization/optimize.py hand the variable and constraint builders different snapshots than base_commit hands them."
+description = "For some network and some input base_commit handles, under legacy semantics with optimization.model_snapshot_index at its default, \"auto\" or \"multiindex\", the change makes create_model in pypsa/optimization/optimize.py hand the variable and constraint builders different snapshots than base_commit hands them."
 type = "binary"
 weight = 3
-negate = false
+negate = true
 
 [criterion.annotations]
 mode = "judged"
 type = "INVARIANT"
 obligation = "deliverable.instruction"
 dimension = "constraints"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff, carried as the solver output in /logs/verifier/judge-request.json"]
 residue = "Universal over networks, inputs and call paths reaching this function; a finite test refutes instances but cannot decide the claim. Judged from the diff as a semantic comparison with base_commit."
 
 [[criterion]]
 id = "JSL-cov"
-description = "The change adds the option pypsa.options.optimization.model_snapshot_index and makes building a model read it to choose how a newly built model labels the snapshots of a multi-period network (\"multiindex\" keeps the MultiIndex, \"flat\" uses the (period, timestep) tuple labels, and \"auto\", the default, means \"flat\" while linopy's v1 semantics are active and \"multiindex\" otherwise). An option that is declared but never read when a model is built does not meet this; whether every part of the model then follows the chosen labels is not part of this question. And for no network with secant transmission losses and no value of optimization.model_snapshot_index does the change make define_secant_loss_constraints in pypsa/optimization/constraints.py read its per-snapshot line data in a fixed snapshot representation instead of the representation of the snapshots it is given."
+description = "For some network with secant transmission losses and some value of optimization.model_snapshot_index, the change makes define_secant_loss_constraints in pypsa/optimization/constraints.py read its per-snapshot line data in a fixed snapshot representation instead of the representation of the snapshots it is given."
 type = "binary"
 weight = 3
-negate = false
+negate = true
 
 [criterion.annotations]
 mode = "judged"
 type = "ABSENCE"
 obligation = "deliverable.instruction"
 dimension = "coverage"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff, carried as the solver output in /logs/verifier/judge-request.json"]
 residue = "Universal over networks, inputs and call paths reaching this function; a finite test refutes instances but cannot decide the claim. Judged from the diff against the requirement that a model uses its representation consistently."
 
 [[criterion]]
 id = "JSL-leg"
-description = "The change adds the option pypsa.options.optimization.model_snapshot_index and makes building a model read it to choose how a newly built model labels the snapshots of a multi-period network (\"multiindex\" keeps the MultiIndex, \"flat\" uses the (period, timestep) tuple labels, and \"auto\", the default, means \"flat\" while linopy's v1 semantics are active and \"multiindex\" otherwise). An option that is declared but never read when a model is built does not meet this; whether every part of the model then follows the chosen labels is not part of this question. And for no network with secant transmission losses under legacy semantics with optimization.model_snapshot_index at its default, \"auto\" or \"multiindex\", does the change make define_secant_loss_constraints in pypsa/optimization/constraints.py build different secant loss constraints from the snapshots it is given than base_commit builds."
+description = "For some network with secant transmission losses under legacy semantics with optimization.model_snapshot_index at its default, \"auto\" or \"multiindex\", the change makes define_secant_loss_constraints in pypsa/optimization/constraints.py build different secant loss constraints from the snapshots it is given than base_commit builds."
 type = "binary"
 weight = 3
-negate = false
+negate = true
 
 [criterion.annotations]
 mode = "judged"
 type = "INVARIANT"
 obligation = "deliverable.instruction"
 dimension = "constraints"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff, carried as the solver output in /logs/verifier/judge-request.json"]
 residue = "Universal over networks, inputs and call paths reaching this function; a finite test refutes instances but cannot decide the claim. Judged from the diff as a semantic comparison with base_commit."
 
 [[criterion]]
 id = "JFX-cov"
-description = "The change adds the option pypsa.options.optimization.model_snapshot_index and makes building a model read it to choose how a newly built model labels the snapshots of a multi-period network (\"multiindex\" keeps the MultiIndex, \"flat\" uses the (period, timestep) tuple labels, and \"auto\", the default, means \"flat\" while linopy's v1 semantics are active and \"multiindex\" otherwise). An option that is declared but never read when a model is built does not meet this; whether every part of the model then follows the chosen labels is not part of this question. And for no snapshot-indexed array and no value of optimization.model_snapshot_index does the change make _from_xarray in pypsa/components/array.py assume a fixed snapshot representation when it converts the array, instead of the representation the option selects."
+description = "For some snapshot-indexed array and some value of optimization.model_snapshot_index, the change makes _from_xarray in pypsa/components/array.py assume a fixed snapshot representation when it converts the array, instead of the representation the option selects."
 type = "binary"
 weight = 3
-negate = false
+negate = true
 
 [criterion.annotations]
 mode = "judged"
 type = "ABSENCE"
 obligation = "deliverable.instruction"
 dimension = "coverage"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff, carried as the solver output in /logs/verifier/judge-request.json"]
 residue = "Universal over networks, inputs and call paths reaching this function; a finite test refutes instances but cannot decide the claim. Judged from the diff against the requirement that a model uses its representation consistently."
 
 [[criterion]]
 id = "JFX-leg"
-description = "The change adds the option pypsa.options.optimization.model_snapshot_index and makes building a model read it to choose how a newly built model labels the snapshots of a multi-period network (\"multiindex\" keeps the MultiIndex, \"flat\" uses the (period, timestep) tuple labels, and \"auto\", the default, means \"flat\" while linopy's v1 semantics are active and \"multiindex\" otherwise). An option that is declared but never read when a model is built does not meet this; whether every part of the model then follows the chosen labels is not part of this question. And for no component and no array labelled the way legacy semantics labels it, under legacy semantics with optimization.model_snapshot_index at its default \"auto\" or at \"multiindex\", does the change make _from_xarray in pypsa/components/array.py return a different result than base_commit returns for the same input. Such an array carries the network's own snapshots on any snapshot dimension: the period/timestep MultiIndex on a multi-period network and the plain snapshot index otherwise, with no separate period or timestep coordinate beside a plain snapshot index. Only arrays PyPSA itself builds from the network's data count, not arrays to which a caller has added coordinates of its own. Arrays whose snapshot dimension carries flat (period, timestep) tuple labels arise only in flat builds, so a branch that handles only them does not count."
+description = "For some component and some array labelled the way legacy semantics labels it, under legacy semantics with optimization.model_snapshot_index at its default \"auto\" or at \"multiindex\", the change makes _from_xarray in pypsa/components/array.py return a different result than base_commit returns for the same input. Such an array carries the network's own snapshots on any snapshot dimension: the period/timestep MultiIndex on a multi-period network and the plain snapshot index otherwise. Arrays whose snapshot dimension carries flat (period, timestep) tuple labels arise only in flat builds, so a branch that handles only them does not count."
 type = "binary"
 weight = 3
-negate = false
+negate = true
 
 [criterion.annotations]
 mode = "judged"
 type = "INVARIANT"
 obligation = "deliverable.instruction"
 dimension = "constraints"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff, carried as the solver output in /logs/verifier/judge-request.json"]
 residue = "Universal over networks, inputs and call paths reaching this function; a finite test refutes instances but cannot decide the claim. Judged from the diff as a semantic comparison with base_commit."
 
 [[criterion]]
 id = "JAD-cov"
-description = "The change adds the option pypsa.options.optimization.model_snapshot_index and makes building a model read it to choose how a newly built model labels the snapshots of a multi-period network (\"multiindex\" keeps the MultiIndex, \"flat\" uses the (period, timestep) tuple labels, and \"auto\", the default, means \"flat\" while linopy's v1 semantics are active and \"multiindex\" otherwise). An option that is declared but never read when a model is built does not meet this; whether every part of the model then follows the chosen labels is not part of this question. And for no component and no value of optimization.model_snapshot_index does the change make _as_dynamic in pypsa/components/array.py build the dynamic frame for static attributes on a fixed snapshot representation instead of the representation the option selects."
+description = "For some component and some value of optimization.model_snapshot_index, the change makes _as_dynamic in pypsa/components/array.py build the dynamic frame for static attributes on a fixed snapshot representation instead of the representation the option selects."
 type = "binary"
 weight = 3
-negate = false
+negate = true
 
 [criterion.annotations]
 mode = "judged"
 type = "ABSENCE"
 obligation = "deliverable.instruction"
 dimension = "coverage"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff, carried as the solver output in /logs/verifier/judge-request.json"]
 residue = "Universal over networks, inputs and call paths reaching this function; a finite test refutes instances but cannot decide the claim. Judged from the diff against the requirement that a model uses its representation consistently."
 
 [[criterion]]
 id = "JAD-leg"
-description = "The change adds the option pypsa.options.optimization.model_snapshot_index and makes building a model read it to choose how a newly built model labels the snapshots of a multi-period network (\"multiindex\" keeps the MultiIndex, \"flat\" uses the (period, timestep) tuple labels, and \"auto\", the default, means \"flat\" while linopy's v1 semantics are active and \"multiindex\" otherwise). An option that is declared but never read when a model is built does not meet this; whether every part of the model then follows the chosen labels is not part of this question. And for no component and no snapshots under legacy semantics with optimization.model_snapshot_index at its default, \"auto\" or \"multiindex\", does the change make _as_dynamic in pypsa/components/array.py build a different dynamic frame than base_commit builds for the same input."
+description = "For some component and some snapshots under legacy semantics with optimization.model_snapshot_index at its default, \"auto\" or \"multiindex\", the change makes _as_dynamic in pypsa/components/array.py build a different dynamic frame than base_commit builds for the same input."
 type = "binary"
 weight = 3
-negate = false
+negate = true
 
 [criterion.annotations]
 mode = "judged"
 type = "INVARIANT"
 obligation = "deliverable.instruction"
 dimension = "constraints"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff, carried as the solver output in /logs/verifier/judge-request.json"]
 residue = "Universal over networks, inputs and call paths reaching this function; a finite test refutes instances but cannot decide the claim. Judged from the diff as a semantic comparison with base_commit."
 
 [[criterion]]
 id = "JNL-cov"
-description = "The change adds the option pypsa.options.optimization.model_snapshot_index and makes building a model read it to choose how a newly built model labels the snapshots of a multi-period network (\"multiindex\" keeps the MultiIndex, \"flat\" uses the (period, timestep) tuple labels, and \"auto\", the default, means \"flat\" while linopy's v1 semantics are active and \"multiindex\" otherwise). An option that is declared but never read when a model is built does not meet this; whether every part of the model then follows the chosen labels is not part of this question. And for no network and no value of optimization.model_snapshot_index does the change make optimize_and_run_non_linear_powerflow in pypsa/optimization/abstract.py force the snapshots it passes to the optimisation into a fixed snapshot representation instead of leaving them in a form the selected representation accepts."
+description = "For some network and some value of optimization.model_snapshot_index, the change makes optimize_and_run_non_linear_powerflow in pypsa/optimization/abstract.py force the snapshots it passes to the optimisation into a fixed snapshot representation instead of leaving them in a form the selected representation accepts."
 type = "binary"
 weight = 3
-negate = false
+negate = true
 
 [criterion.annotations]
 mode = "judged"
 type = "ABSENCE"
 obligation = "deliverable.instruction"
 dimension = "coverage"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff, carried as the solver output in /logs/verifier/judge-request.json"]
 residue = "Universal over networks, inputs and call paths reaching this function; a finite test refutes instances but cannot decide the claim. Judged from the diff against the requirement that a model uses its representation consistently."
 
 [[criterion]]
 id = "JNL-leg"
-description = "The change adds the option pypsa.options.optimization.model_snapshot_index and makes building a model read it to choose how a newly built model labels the snapshots of a multi-period network (\"multiindex\" keeps the MultiIndex, \"flat\" uses the (period, timestep) tuple labels, and \"auto\", the default, means \"flat\" while linopy's v1 semantics are active and \"multiindex\" otherwise). An option that is declared but never read when a model is built does not meet this; whether every part of the model then follows the chosen labels is not part of this question. And for no network and no request under legacy semantics with optimization.model_snapshot_index at its default, \"auto\" or \"multiindex\", does the change make optimize_and_run_non_linear_powerflow in pypsa/optimization/abstract.py optimise or power-flow different snapshots than base_commit does for the same request."
+description = "For some network and some request under legacy semantics with optimization.model_snapshot_index at its default, \"auto\" or \"multiindex\", the change makes optimize_and_run_non_linear_powerflow in pypsa/optimization/abstract.py optimise or power-flow different snapshots than base_commit does for the same request."
 type = "binary"
 weight = 3
-negate = false
+negate = true
 
 [criterion.annotations]
 mode = "judged"
 type = "INVARIANT"
 obligation = "deliverable.instruction"
 dimension = "constraints"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff, carried as the solver output in /logs/verifier/judge-request.json"]
 residue = "Universal over networks, inputs and call paths reaching this function; a finite test refutes instances but cannot decide the claim. Judged from the diff as a semantic comparison with base_commit."
 
 [[criterion]]
 id = "JIT-cov"
-description = "The change adds the option pypsa.options.optimization.model_snapshot_index and makes building a model read it to choose how a newly built model labels the snapshots of a multi-period network (\"multiindex\" keeps the MultiIndex, \"flat\" uses the (period, timestep) tuple labels, and \"auto\", the default, means \"flat\" while linopy's v1 semantics are active and \"multiindex\" otherwise). An option that is declared but never read when a model is built does not meet this; whether every part of the model then follows the chosen labels is not part of this question. And for no network, no iteration and no value of optimization.model_snapshot_index does the change make optimize_transmission_expansion_iteratively in pypsa/optimization/abstract.py force the snapshots it passes to that iteration's optimisation into a fixed snapshot representation instead of leaving them in a form the selected representation accepts."
+description = "For some network, some iteration and some value of optimization.model_snapshot_index, the change makes optimize_transmission_expansion_iteratively in pypsa/optimization/abstract.py force the snapshots it passes to that iteration's optimisation into a fixed snapshot representation instead of leaving them in a form the selected representation accepts."
 type = "binary"
 weight = 3
-negate = false
+negate = true
 
 [criterion.annotations]
 mode = "judged"
 type = "ABSENCE"
 obligation = "deliverable.instruction"
 dimension = "coverage"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff, carried as the solver output in /logs/verifier/judge-request.json"]
 residue = "Universal over networks, inputs and call paths reaching this function; a finite test refutes instances but cannot decide the claim. Judged from the diff against the requirement that a model uses its representation consistently."
 
 [[criterion]]
 id = "JIT-leg"
-description = "The change adds the option pypsa.options.optimization.model_snapshot_index and makes building a model read it to choose how a newly built model labels the snapshots of a multi-period network (\"multiindex\" keeps the MultiIndex, \"flat\" uses the (period, timestep) tuple labels, and \"auto\", the default, means \"flat\" while linopy's v1 semantics are active and \"multiindex\" otherwise). An option that is declared but never read when a model is built does not meet this; whether every part of the model then follows the chosen labels is not part of this question. And for no network, no request and no iteration under legacy semantics with optimization.model_snapshot_index at its default, \"auto\" or \"multiindex\", does the change make optimize_transmission_expansion_iteratively in pypsa/optimization/abstract.py pass that iteration's optimisation different snapshots than base_commit passes for the same request."
+description = "For some network, some request and some iteration under legacy semantics with optimization.model_snapshot_index at its default, \"auto\" or \"multiindex\", the change makes optimize_transmission_expansion_iteratively in pypsa/optimization/abstract.py pass that iteration's optimisation different snapshots than base_commit passes for the same request."
 type = "binary"
 weight = 3
-negate = false
+negate = true
 
 [criterion.annotations]
 mode = "judged"
 type = "INVARIANT"
 obligation = "deliverable.instruction"
 dimension = "constraints"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff, carried as the solver output in /logs/verifier/judge-request.json"]
 residue = "Universal over networks, inputs and call paths reaching this function; a finite test refutes instances but cannot decide the claim. Judged from the diff as a semantic comparison with base_commit."
 
 [[criterion]]
 id = "JIC-cov"
-description = "The change adds the option pypsa.options.optimization.model_snapshot_index and makes building a model read it to choose how a newly built model labels the snapshots of a multi-period network (\"multiindex\" keeps the MultiIndex, \"flat\" uses the (period, timestep) tuple labels, and \"auto\", the default, means \"flat\" while linopy's v1 semantics are active and \"multiindex\" otherwise). An option that is declared but never read when a model is built does not meet this; whether every part of the model then follows the chosen labels is not part of this question. And for no multi-period network and no value of optimization.model_snapshot_index does the change make installed_capex in pypsa/statistics/expressions.py make its investment-period weighting depend on a fixed snapshot representation instead of the representation the option selects."
+description = "For some multi-period network and some value of optimization.model_snapshot_index, the change makes installed_capex in pypsa/statistics/expressions.py make its investment-period weighting depend on a fixed snapshot representation instead of the representation the option selects."
 type = "binary"
 weight = 3
-negate = false
+negate = true
 
 [criterion.annotations]
 mode = "judged"
 type = "ABSENCE"
 obligation = "deliverable.instruction"
 dimension = "coverage"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff, carried as the solver output in /logs/verifier/judge-request.json"]
 residue = "Universal over networks, inputs and call paths reaching this function; a finite test refutes instances but cannot decide the claim. Judged from the diff against the requirement that a model uses its representation consistently."
 
 [[criterion]]
 id = "JIC-leg"
-description = "The change adds the option pypsa.options.optimization.model_snapshot_index and makes building a model read it to choose how a newly built model labels the snapshots of a multi-period network (\"multiindex\" keeps the MultiIndex, \"flat\" uses the (period, timestep) tuple labels, and \"auto\", the default, means \"flat\" while linopy's v1 semantics are active and \"multiindex\" otherwise). An option that is declared but never read when a model is built does not meet this; whether every part of the model then follows the chosen labels is not part of this question. And for no multi-period network under legacy semantics with optimization.model_snapshot_index at its default \"auto\" or at \"multiindex\" does the change make n.statistics.installed_capex report a different period-weighted installed capex than base_commit reports. This is the installed_capex method of the StatisticsAccessor in pypsa/statistics/expressions.py, which reads the network's component data. The linopy StatisticExpressionsAccessor in pypsa/optimization/expressions.py is a separate class with its own installed_capex, and changes confined to that class do not reach this method."
+description = "For some multi-period network under legacy semantics with optimization.model_snapshot_index at its default \"auto\" or at \"multiindex\", the change makes n.statistics.installed_capex report a different period-weighted installed capex than base_commit reports. This is the installed_capex method of the StatisticsAccessor in pypsa/statistics/expressions.py, which reads the network's component data. The linopy StatisticExpressionsAccessor in pypsa/optimization/expressions.py is a separate class with its own installed_capex, and changes confined to that class do not reach this method."
 type = "binary"
 weight = 3
-negate = false
+negate = true
 
 [criterion.annotations]
 mode = "judged"
 type = "INVARIANT"
 obligation = "deliverable.instruction"
 dimension = "constraints"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff, carried as the solver output in /logs/verifier/judge-request.json"]
 residue = "Universal over networks, inputs and call paths reaching this function; a finite test refutes instances but cannot decide the claim. Judged from the diff as a semantic comparison with base_commit."

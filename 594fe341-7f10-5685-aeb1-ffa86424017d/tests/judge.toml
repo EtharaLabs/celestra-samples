@@ -1,20 +1,13 @@
-# The judge settings and how its questions combine; the [[criterion]] tables below are the questions.
-[judge]
-judge = "openai/gpt-6.1-sol"
-mode = "individual"                     # one question per call
-samples = 3                             # median of 3 verdicts per question
-reasoning_effort = "high"               # as Scout
-files = ["submission.diff"]             # the package diff, which score.py copies into the folder Reward Kit runs in
-prompt_template = "judge/prompt.md"     # relative to the folder Reward Kit scans
-
-[scoring]
-aggregation = "weighted-mean"
-
 # GENERATED SECTION. DO NOT HAND-EDIT.
+
+[judge]
+judge = "anthropic/claude-opus-4-5"
+files = ["/logs/verifier/submission.diff"]
+reference = "/tests/reference.diff"
 
 [[criterion]]
 id = "J1"
-description = "The change is a focused fix in the style of the surrounding code in each checkout, it does not rewrite unrelated logic, and it keeps the existing behaviour of both checkouts unchanged."
+description = "The change is a focused fix in the style of the surrounding code in each checkout: confined to langgraph's interrupt and Interrupt (and the SDK's interrupt type) and to langchain's HumanInTheLoopMiddleware, with no dead code, unused alternative builders, unrelated rewrites of existing logic, or duplicated helpers."
 type = "binary"
 weight = 5
 negate = false
@@ -24,7 +17,7 @@ mode = "judged"
 type = "EFFECT"
 obligation = "deliverable.instruction"
 dimension = "craft"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff against /tests/reference.diff"]
 residue = "Whether a change is focused and in the style of the surrounding code cannot be reduced to a predicate: many differently structured diffs are acceptable, and no line count or token overlap with the reference separates them."
 
 [[criterion]]
@@ -39,7 +32,7 @@ mode = "judged"
 type = "EFFECT"
 obligation = "deliverable.instruction"
 dimension = "robustness"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff against /tests/reference.diff"]
 residue = "Whether a branch is a legitimate case distinction or a shortcut fitted to the graded inputs is a judgment of intent and generality over an unbounded input space that sampled tests cannot decide."
 
 [[criterion]]
@@ -54,12 +47,12 @@ mode = "judged"
 type = "EFFECT"
 obligation = "deliverable.instruction"
 dimension = "constraints"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff against /tests/reference.diff"]
 residue = "Whether a guard or fallback discards a case the code can handle, or only handles input it can never receive, is a judgment of reachability that no finite set of graded runs settles."
 
 [[criterion]]
 id = "J4"
-description = "Every docstring or comment the change touches describes accurately what the code it documents does; the change does not leave any docstring or comment it adds or edits contradicting the behaviour of the code."
+description = "Every docstring and comment the change adds or edits describes what the code does: which schemas are enforced and which are only shown, that an invalid answer is not kept, what interrupt returns on resume, and how per-call answers are keyed."
 type = "binary"
 weight = 5
 negate = false
@@ -69,7 +62,7 @@ mode = "judged"
 type = "EFFECT"
 obligation = "deliverable.instruction"
 dimension = "craft"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff against /tests/reference.diff"]
 residue = "Whether prose describes code truthfully is a semantic judgment: no deterministic check compares a docstring's claims with the behaviour of the code it documents."
 
 [[criterion]]
@@ -84,7 +77,7 @@ mode = "judged"
 type = "EFFECT"
 obligation = "deliverable.instruction"
 dimension = "constraints"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff against /tests/reference.diff"]
 residue = "Whether a second check is a duplicate of the provider's contract or a distinct consumer rule depends on what each check means, which no graded node observes because a duplicate check passes whenever the first one does."
 
 [[criterion]]
@@ -99,12 +92,12 @@ mode = "judged"
 type = "EFFECT"
 obligation = "deliverable.instruction"
 dimension = "constraints"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff against /tests/reference.diff"]
 residue = "Whether a change to a public type or signature breaks existing callers outside the graded suites is a judgment over every consumer of the API, which no sampled test enumerates."
 
 [[criterion]]
 id = "X3"
-description = "Provider and consumer agree at the boundary: an answer is validated in one place, and what is stored and replayed for it is the same whether it arrives as Command(resume=value) or keyed by interrupt id, through the middleware or through a plain graph."
+description = "Provider and consumer agree at the boundary: an answer is validated in one place, and what is stored and replayed for it is the same whether it arrives as Command(resume=value) or keyed by interrupt id, through the middleware or through a plain graph. The stored form must be identical across arrival paths: since a Command(resume=value) answer is persisted as the raw value it carried, the first-arrival path must also persist the raw answer, and validation must happen only at the point the value is handed back, so a replay validates the same stored raw value that a direct resume would. A change that persists the validated form on first arrival while Command(resume=value) still persists the raw value stores two different things for the same answer, and one that then validates that already-stored value again on replay validates in two places rather than one; either splits the boundary and does not satisfy this, so answer FAIL for such a change."
 type = "binary"
 weight = 5
 negate = false
@@ -114,5 +107,5 @@ mode = "judged"
 type = "EFFECT"
 obligation = "deliverable.instruction"
 dimension = "robustness"
-evidence = ["/logs/verifier/submission.diff"]
+evidence = ["/logs/verifier/submission.diff against /tests/reference.diff"]
 residue = "Whether the stored and replayed form of an answer is the same across resume paths is a property of persisted state the graded tests only sample through their own assertions, so equivalence across paths is a judgment."
