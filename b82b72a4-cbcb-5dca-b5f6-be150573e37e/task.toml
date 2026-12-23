@@ -26,7 +26,7 @@ environment_mode = "separate"
 user = "root"
 
 [verifier.env]
-OPENAI_API_KEY = "${OPENAI_API_KEY:-}"
+OPENAI_API_KEY = "${OPENAI_API_KEY}"
 OPENAI_BASE_URL = "${OPENAI_BASE_URL:-https://api.openai.com/v1}"
 LITELLM_LOCAL_MODEL_COST_MAP = "True"
 
