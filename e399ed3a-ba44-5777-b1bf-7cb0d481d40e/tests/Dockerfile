@@ -72,6 +72,9 @@ RUN mkdir /tests \
  && mkdir -p /logs/verifier \
  && chown -R 10001:10001 /grading/repo /logs \
  && rm -rf /root/.cache /ctx
+# Deliver the grader with an explicit COPY so the verifier's grader is provably present
+# at /tests/test.sh (the find-based carry above still carries .trinity-bundle-test.sh).
+COPY test.sh /tests/test.sh
 WORKDIR /grading/repo
 # The image ends as the non-root grader (uid 10001); Harbor still runs the verifier as root via
 # task.toml [verifier] user="root", and test.sh drops to uid 10001 with setpriv when started as root.
